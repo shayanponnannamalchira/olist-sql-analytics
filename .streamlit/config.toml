@@ -1,0 +1,10 @@
+[theme]
+base = "light"
+primaryColor = "#0b57a4"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f1f5fa"
+textColor = "#13233a"
+font = "Archivo:https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&display=swap, sans-serif"
+
+[browser]
+gatherUsageStats = false

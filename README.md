@@ -16,6 +16,17 @@ open in a browser).
 
 ![Late orders by survey timing](results/figures/survey_timing.png)
 
+## Dashboard
+
+`streamlit run app.py` opens a dashboard that runs these same SQL files:
+
+- **Survey timing:** filter by state and month, and see whether the review gap holds there
+- **Parcel risk:** pick a route and the days left, and get the early-warning score with the past deliveries behind it
+- **A/B test:** set the smallest effect worth finding, and see how many orders and months the test needs
+- **Late deliveries** and **SQL:** lateness by month and state, and every query next to its result
+
+![Parcel risk tab of the dashboard](docs/dashboard.png)
+
 ## Recommendations
 
 | # | Action | Evidence |
@@ -61,6 +72,8 @@ flowchart LR
     B --> C[20 analysis queries]
     C --> D[results/*.csv]
     D --> E[charts and report]
+    B --> F[Streamlit dashboard]
+    C --> F
     T[hand-built test data] --> B
 ```
 
@@ -113,6 +126,7 @@ Two choices that matter: `customer_id` is new on every order, so repeat behaviou
 
 ```bash
 pip install -r requirements.txt
+streamlit run app.py                # opens the dashboard
 python run.py                       # runs every query, writes results/*.csv, prints the tables
 python scripts/plot.py              # redraws the charts
 python scripts/build_report.py      # rebuilds docs/index.html
@@ -130,6 +144,9 @@ The main test dataset has six orders, two sellers and five people, so every answ
 which review is kept, growth across a missing month, the within-seller gap, seller concentration. Queries that need
 other shapes get their own small tables. One test puts a very slow delivery in the future and checks that the promise
 backtest cannot see it.
+
+The dashboard has its own tests: every control and every query page runs without an error, filters keep exactly the
+chosen orders, and its unfiltered numbers equal the published results.
 
 CI runs the linter and tests, then reruns every query on the full data and fails if the committed results or report
 differ. The numbers in the report text are filled in from the query results, so they cannot go stale.
