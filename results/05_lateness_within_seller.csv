@@ -1,3 +1,3 @@
-comparison,late_minus_ontime_review,sellers
-pooled (all single-seller orders),-2.04,
-within seller,-2.02,304
+comparison,late_minus_ontime_review,ci_low,ci_high,sellers
+pooled (all single-seller orders),-2.04,-2.08,-2.0,
+within seller,-2.02,-2.06,-1.97,304

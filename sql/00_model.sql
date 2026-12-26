@@ -14,6 +14,7 @@ FROM read_parquet('${DATA}/orders.parquet');
 
 CREATE OR REPLACE VIEW order_items AS
 SELECT order_id, order_item_id, product_id, seller_id,
+       CAST(shipping_limit_date AS TIMESTAMP) AS ship_deadline,
        CAST(price AS DECIMAL(12, 2)) AS price, CAST(freight_value AS DECIMAL(12, 2)) AS freight
 FROM read_parquet('${DATA}/order_items.parquet');
 
@@ -39,7 +40,7 @@ LEFT JOIN read_parquet('${DATA}/category_translation.parquet') t USING (product_
 
 -- Some orders have more than one review. Keep the most recent answer, so each order counts once.
 CREATE OR REPLACE VIEW order_review AS
-SELECT order_id, review_score
+SELECT order_id, review_score, created_at AS survey_sent_at
 FROM reviews
 QUALIFY row_number() OVER (PARTITION BY order_id ORDER BY answered_at DESC, review_id) = 1;
 
@@ -50,7 +51,8 @@ WITH items AS (
            count(DISTINCT seller_id) AS n_sellers,
            any_value(seller_id)      AS seller_id,     -- meaningful only when n_sellers = 1
            sum(price)                AS item_value,
-           sum(freight)              AS freight_value
+           sum(freight)              AS freight_value,
+           max(ship_deadline)        AS ship_deadline
     FROM order_items
     GROUP BY order_id
 )
@@ -60,13 +62,17 @@ SELECT o.order_id,
        o.order_status,
        o.purchased_at,
        date_trunc('month', o.purchased_at)                    AS purchase_month,
+       o.shipped_at,
        o.delivered_at,
        o.estimated_at,
+       i.ship_deadline,
        date_diff('day', o.purchased_at, o.delivered_at)       AS days_to_deliver,
        date_diff('day', CAST(o.estimated_at AS DATE), CAST(o.delivered_at AS DATE)) AS days_late,
+       date_diff('day', CAST(o.purchased_at AS DATE), CAST(o.estimated_at AS DATE)) AS promised_days,
        i.n_items, i.n_sellers, i.seller_id, i.item_value, i.freight_value,
        i.item_value + i.freight_value                         AS gmv,
-       r.review_score
+       r.review_score,
+       r.survey_sent_at
 FROM orders o
 JOIN customers c USING (customer_id)
 LEFT JOIN items i USING (order_id)
@@ -74,6 +80,8 @@ LEFT JOIN order_review r USING (order_id);
 
 -- Delivered orders with a delivery date: the population for every delivery and review question.
 CREATE OR REPLACE VIEW delivered AS
-SELECT *, days_late > 0 AS is_late
+SELECT *,
+       days_late > 0                                                  AS is_late,
+       CAST(survey_sent_at AS DATE) < CAST(delivered_at AS DATE)      AS surveyed_before_delivery
 FROM order_facts
 WHERE order_status = 'delivered' AND delivered_at IS NOT NULL;

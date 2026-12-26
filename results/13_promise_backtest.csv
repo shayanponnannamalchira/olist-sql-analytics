@@ -1,0 +1,6 @@
+rule,orders,avg_promised_days,late_pct
+0: actual Olist promise,80831,23.3,6.9
+1: route P90,80831,20.6,11.0
+2: route P93,80831,22.9,8.2
+3: route P95,80831,24.9,6.4
+4: route P97,80831,28.6,4.3

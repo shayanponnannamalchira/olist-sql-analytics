@@ -5,7 +5,7 @@ orders: order without a customer,0,foreign key
 orders: no items,775,accepted: mostly cancelled or unavailable orders; excluded from revenue
 delivered status but no delivery date,8,accepted: dropped from delivery analysis
 delivered before purchase,0,impossible timestamps
-handed to carrier before purchase,166,accepted: data-entry errors; the carrier date is not used
+handed to carrier before purchase,166,accepted: data-entry errors; excluded where the carrier date is used
 payments differ from items + freight by more than 1 BRL,249,accepted: vouchers and interest on instalments; revenue uses items + freight
 orders with more than one review,555,accepted: the latest review is kept
 review score outside 1-5,0,domain

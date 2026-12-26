@@ -25,7 +25,7 @@ SELECT 'delivered before purchase',
 UNION ALL
 SELECT 'handed to carrier before purchase',
        (SELECT count(*) FROM orders WHERE shipped_at < purchased_at),
-       'accepted: data-entry errors; the carrier date is not used'
+       'accepted: data-entry errors; excluded where the carrier date is used'
 UNION ALL
 SELECT 'payments differ from items + freight by more than 1 BRL',
        (SELECT count(*) FROM (

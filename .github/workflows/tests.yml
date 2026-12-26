@@ -15,3 +15,7 @@ jobs:
       - run: ruff check .
       - run: pytest -q
       - run: python run.py > /dev/null
+      - run: python scripts/build_dashboard.py
+      - run: python scripts/plot.py
+      - name: Committed results and dashboard match a fresh run
+        run: git diff --exit-code -- 'results/*.csv' docs/

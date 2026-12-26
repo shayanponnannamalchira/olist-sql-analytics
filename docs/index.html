@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Olist delivery and reviews</title>
+<style>
+:root{color-scheme:light dark;--page:#f9f9f9;--card:#fff;--ink:#191919;--muted:#666;--grid:#e7e7e7;--axis:#c2c2c2;--s1:#257de0;--s2:#f47230}
+@media (prefers-color-scheme:dark){:root{--page:#0b0b0b;--card:#191919;--ink:#efefef;--muted:#9c9c9c;--grid:#303030;--axis:#474747;--s1:#338ced;--s2:#e76624}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 16px 48px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}h2{font-size:17px;line-height:1.3;margin:0 0 4px}
+p{margin:0;max-width:72ch}.sub{color:var(--muted)}a{color:var(--s1)}
+.tiles,.grid{display:grid;gap:16px;margin-top:24px}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+.card{background:var(--card);border:1px solid var(--grid);border-radius:8px;padding:16px;min-width:0}
+.tile b{display:block;font-size:32px;font-weight:600;line-height:1.2}
+svg{display:block;width:100%;height:auto;margin-top:12px}svg text{fill:var(--muted);font-size:12px}svg text.v{fill:var(--ink)}
+.hit:focus{outline:none}.hit:hover+.m,.hit:focus+.m{opacity:.75}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;color:var(--muted);font-size:13px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+details{margin-top:8px;font-size:13px}summary{cursor:pointer;color:var(--muted)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:4px 8px;border-bottom:1px solid var(--grid)}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:500}
+#tip{position:fixed;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--axis);border-radius:6px;padding:6px 10px;font-size:13px;display:none;z-index:2}
+#tip div:first-child{color:var(--muted)}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>Olist asks for reviews before late parcels arrive</h1>
+<p class="sub">Delivery, reviews and revenue on a Brazilian marketplace: about 99,000 orders, September 2016 to August 2018. Every number comes from a tested SQL query in <a href="https://github.com/shayanponnannamalchira/olist-sql-analytics">the repository</a>.</p>
+<section class="tiles" id="tiles"></section>
+<section class="grid" id="grid"></section>
+<footer>Observational data: differences are associations, not proven effects. Source: Brazilian E-Commerce Public Dataset by Olist, CC BY-NC-SA 4.0.</footer>
+</main>
+<div id="tip" role="status"></div>
+<script id="data" type="application/json">{"data_quality":[{"check_name":"orders: duplicate order_id","failures":0,"note":"primary key"},{"check_name":"order_items: item without an order","failures":0,"note":"foreign key"},{"check_name":"orders: order without a customer","failures":0,"note":"foreign key"},{"check_name":"orders: no items","failures":775,"note":"accepted: mostly cancelled or unavailable orders; excluded from revenue"},{"check_name":"delivered status but no delivery date","failures":8,"note":"accepted: dropped from delivery analysis"},{"check_name":"delivered before purchase","failures":0,"note":"impossible timestamps"},{"check_name":"handed to carrier before purchase","failures":166,"note":"accepted: data-entry errors; excluded where the carrier date is used"},{"check_name":"payments differ from items + freight by more than 1 BRL","failures":249,"note":"accepted: vouchers and interest on instalments; revenue uses items + freight"},{"check_name":"orders with more than one review","failures":555,"note":"accepted: the latest review is kept"},{"check_name":"review score outside 1-5","failures":0,"note":"domain"}],"monthly_revenue":[{"month":"2016-10","orders":290,"gmv_brl":51355.0,"avg_order_value":177.08,"gmv_growth_pct":null},{"month":"2017-01","orders":787,"gmv_brl":136943.0,"avg_order_value":174.01,"gmv_growth_pct":null},{"month":"2017-02","orders":1718,"gmv_brl":283562.0,"avg_order_value":165.05,"gmv_growth_pct":107.1},{"month":"2017-03","orders":2617,"gmv_brl":425618.0,"avg_order_value":162.64,"gmv_growth_pct":50.1},{"month":"2017-04","orders":2377,"gmv_brl":405849.0,"avg_order_value":170.74,"gmv_growth_pct":-4.6},{"month":"2017-05","orders":3640,"gmv_brl":582711.0,"avg_order_value":160.09,"gmv_growth_pct":43.6},{"month":"2017-06","orders":3205,"gmv_brl":499652.0,"avg_order_value":155.9,"gmv_growth_pct":-14.3},{"month":"2017-07","orders":3946,"gmv_brl":578754.0,"avg_order_value":146.67,"gmv_growth_pct":15.8},{"month":"2017-08","orders":4272,"gmv_brl":661904.0,"avg_order_value":154.94,"gmv_growth_pct":14.4},{"month":"2017-09","orders":4227,"gmv_brl":717103.0,"avg_order_value":169.65,"gmv_growth_pct":8.3},{"month":"2017-10","orders":4547,"gmv_brl":764756.0,"avg_order_value":168.19,"gmv_growth_pct":6.6},{"month":"2017-11","orders":7421,"gmv_brl":1172192.0,"avg_order_value":157.96,"gmv_growth_pct":53.3},{"month":"2017-12","orders":5618,"gmv_brl":861527.0,"avg_order_value":153.35,"gmv_growth_pct":-26.5},{"month":"2018-01","orders":7187,"gmv_brl":1101920.0,"avg_order_value":153.32,"gmv_growth_pct":27.9},{"month":"2018-02","orders":6624,"gmv_brl":979486.0,"avg_order_value":147.87,"gmv_growth_pct":-11.1},{"month":"2018-03","orders":7168,"gmv_brl":1152657.0,"avg_order_value":160.81,"gmv_growth_pct":17.7},{"month":"2018-04","orders":6919,"gmv_brl":1156249.0,"avg_order_value":167.11,"gmv_growth_pct":0.3},{"month":"2018-05","orders":6833,"gmv_brl":1145686.0,"avg_order_value":167.67,"gmv_growth_pct":-0.9},{"month":"2018-06","orders":6145,"gmv_brl":1020382.0,"avg_order_value":166.05,"gmv_growth_pct":-10.9},{"month":"2018-07","orders":6233,"gmv_brl":1039784.0,"avg_order_value":166.82,"gmv_growth_pct":1.9},{"month":"2018-08","orders":6421,"gmv_brl":996974.0,"avg_order_value":155.27,"gmv_growth_pct":-4.1}],"delivery_by_state":[{"state":"MA","delivered_orders":717,"late_pct":17.4,"median_days_to_deliver":19.0,"avg_review":3.81},{"state":"CE","delivered_orders":1279,"late_pct":13.8,"median_days_to_deliver":18.0,"avg_review":3.94},{"state":"BA","delivered_orders":3256,"late_pct":12.2,"median_days_to_deliver":17.0,"avg_review":3.91},{"state":"RJ","delivered_orders":12350,"late_pct":12.1,"median_days_to_deliver":12.0,"avg_review":3.95},{"state":"PA","delivered_orders":946,"late_pct":11.2,"median_days_to_deliver":21.0,"avg_review":3.89},{"state":"ES","delivered_orders":1995,"late_pct":10.7,"median_days_to_deliver":14.0,"avg_review":4.05},{"state":"PB","delivered_orders":517,"late_pct":10.4,"median_days_to_deliver":18.0,"avg_review":4.06},{"state":"MS","delivered_orders":701,"late_pct":9.7,"median_days_to_deliver":14.0,"avg_review":4.16},{"state":"PE","delivered_orders":1593,"late_pct":9.6,"median_days_to_deliver":16.0,"avg_review":4.07},{"state":"SC","delivered_orders":3546,"late_pct":8.2,"median_days_to_deliver":13.0,"avg_review":4.12},{"state":"GO","delivered_orders":1957,"late_pct":6.5,"median_days_to_deliver":14.0,"avg_review":4.09},{"state":"RS","delivered_orders":5344,"late_pct":6.1,"median_days_to_deliver":13.0,"avg_review":4.18},{"state":"MT","delivered_orders":886,"late_pct":6.0,"median_days_to_deliver":16.0,"avg_review":4.13},{"state":"DF","delivered_orders":2080,"late_pct":5.7,"median_days_to_deliver":11.0,"avg_review":4.13},{"state":"MG","delivered_orders":11354,"late_pct":4.6,"median_days_to_deliver":10.0,"avg_review":4.18},{"state":"SP","delivered_orders":40494,"late_pct":4.5,"median_days_to_deliver":7.0,"avg_review":4.23},{"state":"PR","delivered_orders":4923,"late_pct":4.0,"median_days_to_deliver":10.0,"avg_review":4.23}],"lateness_vs_review":[{"lateness":"1: 7+ days early","orders":76140,"avg_review":4.3,"pct_1_or_2_stars":9.3},{"lateness":"2: 0-6 days early","orders":13796,"avg_review":4.15,"pct_1_or_2_stars":11.1},{"lateness":"3: 1-3 days late","orders":1870,"avg_review":3.28,"pct_1_or_2_stars":32.4},{"lateness":"4: 4-7 days late","orders":1802,"avg_review":2.09,"pct_1_or_2_stars":68.1},{"lateness":"5: 8+ days late","orders":2862,"avg_review":1.69,"pct_1_or_2_stars":79.5}],"lateness_within_seller":[{"comparison":"pooled (all single-seller orders)","late_minus_ontime_review":-2.04,"ci_low":-2.08,"ci_high":-2.0,"sellers":null},{"comparison":"within seller","late_minus_ontime_review":-2.02,"ci_low":-2.06,"ci_high":-1.97,"sellers":304.0}],"cohort_retention":[{"cohort":"2017-02","customers":1690,"m1_pct":0.24,"m3_pct":0.12,"m6_pct":0.24,"any_1_to_6_pct":1.42},{"cohort":"2017-03","customers":2571,"m1_pct":0.51,"m3_pct":0.39,"m6_pct":0.16,"any_1_to_6_pct":1.79},{"cohort":"2017-04","customers":2325,"m1_pct":0.6,"m3_pct":0.17,"m6_pct":0.34,"any_1_to_6_pct":1.85},{"cohort":"2017-05","customers":3541,"m1_pct":0.48,"m3_pct":0.4,"m6_pct":0.42,"any_1_to_6_pct":2.06},{"cohort":"2017-06","customers":3102,"m1_pct":0.45,"m3_pct":0.39,"m6_pct":0.35,"any_1_to_6_pct":2.03},{"cohort":"2017-07","customers":3822,"m1_pct":0.52,"m3_pct":0.24,"m6_pct":0.31,"any_1_to_6_pct":1.83},{"cohort":"2017-08","customers":4130,"m1_pct":0.68,"m3_pct":0.27,"m6_pct":0.29,"any_1_to_6_pct":2.28},{"cohort":"2017-09","customers":4075,"m1_pct":0.69,"m3_pct":0.29,"m6_pct":0.22,"any_1_to_6_pct":2.16},{"cohort":"2017-10","customers":4392,"m1_pct":0.71,"m3_pct":0.09,"m6_pct":0.2,"any_1_to_6_pct":1.62},{"cohort":"2017-11","customers":7190,"m1_pct":0.56,"m3_pct":0.17,"m6_pct":0.11,"any_1_to_6_pct":1.57},{"cohort":"2017-12","customers":5439,"m1_pct":0.22,"m3_pct":0.35,"m6_pct":0.17,"any_1_to_6_pct":1.45},{"cohort":"2018-01","customers":6951,"m1_pct":0.33,"m3_pct":0.29,"m6_pct":0.17,"any_1_to_6_pct":1.51},{"cohort":"2018-02","customers":6357,"m1_pct":0.36,"m3_pct":0.3,"m6_pct":0.2,"any_1_to_6_pct":1.7}],"repeat_customers":[{"customers":94983,"repeat_customer_pct":3.04,"returned_another_day_pct":2.17,"repeat_revenue_pct":5.66,"avg_orders_per_customer":1.034}],"seller_concentration":[{"top_pct":1,"sellers":3053,"revenue_share_pct":26.2},{"top_pct":5,"sellers":3053,"revenue_share_pct":53.3},{"top_pct":10,"sellers":3053,"revenue_share_pct":67.5},{"top_pct":20,"sellers":3053,"revenue_share_pct":82.6},{"top_pct":50,"sellers":3053,"revenue_share_pct":96.8}],"category_performance":[{"category":"health_beauty","revenue_brl":1255695.0,"delivered_orders":8647,"late_pct":7.5,"avg_review":4.22},{"category":"watches_gifts","revenue_brl":1198185.0,"delivered_orders":5493,"late_pct":7.4,"avg_review":4.11},{"category":"bed_bath_table","revenue_brl":1035964.0,"delivered_orders":9272,"late_pct":7.4,"avg_review":3.98},{"category":"sports_leisure","revenue_brl":979741.0,"delivered_orders":7529,"late_pct":6.6,"avg_review":4.22},{"category":"computers_accessories","revenue_brl":904322.0,"delivered_orders":6529,"late_pct":6.4,"avg_review":4.07},{"category":"furniture_decor","revenue_brl":727465.0,"delivered_orders":6307,"late_pct":7.1,"avg_review":4.04},{"category":"housewares","revenue_brl":626826.0,"delivered_orders":5743,"late_pct":5.4,"avg_review":4.18},{"category":"cool_stuff","revenue_brl":620770.0,"delivered_orders":3559,"late_pct":5.9,"avg_review":4.2},{"category":"auto","revenue_brl":586586.0,"delivered_orders":3809,"late_pct":7.3,"avg_review":4.14},{"category":"garden_tools","revenue_brl":481010.0,"delivered_orders":3448,"late_pct":6.5,"avg_review":4.17},{"category":"toys","revenue_brl":479809.0,"delivered_orders":3803,"late_pct":6.4,"avg_review":4.22},{"category":"baby","revenue_brl":410312.0,"delivered_orders":2809,"late_pct":8.0,"avg_review":4.09},{"category":"perfumery","revenue_brl":396599.0,"delivered_orders":3086,"late_pct":6.5,"avg_review":4.26},{"category":"telephony","revenue_brl":322343.0,"delivered_orders":4093,"late_pct":7.1,"avg_review":4.04},{"category":"office_furniture","revenue_brl":273581.0,"delivered_orders":1254,"late_pct":8.1,"avg_review":3.64}],"survey_timing":[{"lateness":"1: 1-3 days late","surveyed_before":389,"surveyed_after":1481,"pct_surveyed_before":20.8,"score_before":2.38,"score_after":3.52,"gap":-1.14,"gap_ci_low":null,"gap_ci_high":null},{"lateness":"2: 4-7 days late","surveyed_before":1634,"surveyed_after":168,"pct_surveyed_before":90.7,"score_before":1.95,"score_after":3.44,"gap":-1.49,"gap_ci_low":null,"gap_ci_high":null},{"lateness":"3: 8+ days late","surveyed_before":2861,"surveyed_after":1,"pct_surveyed_before":100.0,"score_before":1.69,"score_after":null,"gap":null,"gap_ci_low":null,"gap_ci_high":null},{"lateness":"4: matched on exact days late","surveyed_before":1542,"surveyed_after":822,"pct_surveyed_before":65.2,"score_before":2.23,"score_after":3.4,"gap":-1.17,"gap_ci_low":-1.36,"gap_ci_high":-0.98}],"late_by_month":[{"month":"2016-10","delivered_orders":265,"late_pct":0.8,"share_of_all_late_pct":0.0,"median_promised_days":55.0,"median_handling_days":10.0,"median_transit_days":3.0,"p90_transit_days":14.0},{"month":"2017-01","delivered_orders":750,"late_pct":2.9,"share_of_all_late_pct":0.3,"median_promised_days":39.0,"median_handling_days":3.0,"median_transit_days":7.0,"p90_transit_days":14.0},{"month":"2017-02","delivered_orders":1653,"late_pct":3.0,"share_of_all_late_pct":0.8,"median_promised_days":31.0,"median_handling_days":2.0,"median_transit_days":7.0,"p90_transit_days":16.0},{"month":"2017-03","delivered_orders":2546,"late_pct":4.6,"share_of_all_late_pct":1.8,"median_promised_days":23.0,"median_handling_days":2.0,"median_transit_days":7.0,"p90_transit_days":17.0},{"month":"2017-04","delivered_orders":2303,"late_pct":6.6,"share_of_all_late_pct":2.3,"median_promised_days":26.0,"median_handling_days":3.0,"median_transit_days":9.0,"p90_transit_days":20.0},{"month":"2017-05","delivered_orders":3545,"late_pct":3.0,"share_of_all_late_pct":1.6,"median_promised_days":24.0,"median_handling_days":2.0,"median_transit_days":7.0,"p90_transit_days":15.0},{"month":"2017-06","delivered_orders":3135,"late_pct":3.0,"share_of_all_late_pct":1.5,"median_promised_days":24.0,"median_handling_days":2.0,"median_transit_days":7.0,"p90_transit_days":15.0},{"month":"2017-07","delivered_orders":3872,"late_pct":2.8,"share_of_all_late_pct":1.7,"median_promised_days":24.0,"median_handling_days":2.0,"median_transit_days":7.0,"p90_transit_days":15.0},{"month":"2017-08","delivered_orders":4193,"late_pct":2.9,"share_of_all_late_pct":1.9,"median_promised_days":23.0,"median_handling_days":2.0,"median_transit_days":7.0,"p90_transit_days":15.0},{"month":"2017-09","delivered_orders":4149,"late_pct":4.4,"share_of_all_late_pct":2.8,"median_promised_days":23.0,"median_handling_days":2.0,"median_transit_days":7.0,"p90_transit_days":16.0},{"month":"2017-10","delivered_orders":4478,"late_pct":4.2,"share_of_all_late_pct":2.9,"median_promised_days":23.0,"median_handling_days":2.0,"median_transit_days":7.0,"p90_transit_days":15.0},{"month":"2017-11","delivered_orders":7288,"late_pct":12.4,"share_of_all_late_pct":13.8,"median_promised_days":23.0,"median_handling_days":3.0,"median_transit_days":9.0,"p90_transit_days":22.0},{"month":"2017-12","delivered_orders":5513,"late_pct":7.5,"share_of_all_late_pct":6.3,"median_promised_days":28.0,"median_handling_days":3.0,"median_transit_days":9.0,"p90_transit_days":23.0},{"month":"2018-01","delivered_orders":7069,"late_pct":5.7,"share_of_all_late_pct":6.2,"median_promised_days":26.0,"median_handling_days":3.0,"median_transit_days":8.0,"p90_transit_days":21.0},{"month":"2018-02","delivered_orders":6555,"late_pct":14.1,"share_of_all_late_pct":14.2,"median_promised_days":25.0,"median_handling_days":3.0,"median_transit_days":11.0,"p90_transit_days":27.0},{"month":"2018-03","delivered_orders":7003,"late_pct":19.0,"share_of_all_late_pct":20.3,"median_promised_days":22.0,"median_handling_days":2.0,"median_transit_days":10.0,"p90_transit_days":28.0},{"month":"2018-04","delivered_orders":6791,"late_pct":4.5,"share_of_all_late_pct":4.7,"median_promised_days":24.0,"median_handling_days":2.0,"median_transit_days":7.0,"p90_transit_days":18.0},{"month":"2018-05","delivered_orders":6719,"late_pct":6.6,"share_of_all_late_pct":6.8,"median_promised_days":22.0,"median_handling_days":2.0,"median_transit_days":6.0,"p90_transit_days":18.0},{"month":"2018-06","delivered_orders":6050,"late_pct":1.2,"share_of_all_late_pct":1.1,"median_promised_days":28.0,"median_handling_days":2.0,"median_transit_days":6.0,"p90_transit_days":12.0},{"month":"2018-07","delivered_orders":6119,"late_pct":3.4,"share_of_all_late_pct":3.2,"median_promised_days":20.0,"median_handling_days":2.0,"median_transit_days":5.0,"p90_transit_days":11.0},{"month":"2018-08","delivered_orders":6306,"late_pct":6.2,"share_of_all_late_pct":6.0,"median_promised_days":14.0,"median_handling_days":2.0,"median_transit_days":5.0,"p90_transit_days":9.0}],"seller_handover":[{"seller_handover":"met deadline","orders":87593,"share_of_orders_pct":91.0,"late_pct":5.4,"share_of_late_pct":72.2,"avg_review":4.19},{"seller_handover":"missed deadline","orders":8711,"share_of_orders_pct":9.0,"late_pct":20.8,"share_of_late_pct":27.8,"avg_review":3.68}],"promise_backtest":[{"rule":"0: actual Olist promise","orders":80831,"avg_promised_days":23.3,"late_pct":6.9},{"rule":"1: route P90","orders":80831,"avg_promised_days":20.6,"late_pct":11.0},{"rule":"2: route P93","orders":80831,"avg_promised_days":22.9,"late_pct":8.2},{"rule":"3: route P95","orders":80831,"avg_promised_days":24.9,"late_pct":6.4},{"rule":"4: route P97","orders":80831,"avg_promised_days":28.6,"late_pct":4.3}],"late_first_order_repeat":[{"late_first_orders":2674,"ontime_first_orders":49931,"repeat_after_late_pct":1.35,"repeat_after_ontime_pct":1.85,"diff_pp":-0.51,"diff_ci_low":-0.96,"diff_ci_high":-0.06}]}</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const short = s => String(s).replace(/^\d: /, "");
+
+function hover(node, title, lines) {
+  node.setAttribute("tabindex", 0); node.setAttribute("role", "img"); node.setAttribute("aria-label", title + ": " + lines.join(", "));
+  const show = (x, y) => {
+    tip.replaceChildren(h("div", "", title), ...lines.map(l => h("div", "", l)));
+    tip.style.display = "block";
+    tip.style.left = Math.max(8, Math.min(x + 12, innerWidth - tip.offsetWidth - 8)) + "px";
+    tip.style.top = Math.max(8, y - tip.offsetHeight - 10) + "px";
+  };
+  node.addEventListener("pointermove", e => show(e.clientX, e.clientY));
+  node.addEventListener("focus", () => { const r = node.getBoundingClientRect(); show(r.left + r.width / 2, r.top + 20); });
+  for (const ev of ["pointerleave", "blur"]) node.addEventListener(ev, () => tip.style.display = "none");
+}
+
+function card(title, note, rows, cols, legend) {
+  const c = h("article", "card"); c.append(h("h2", "", title), h("p", "sub", note));
+  if (legend) { const l = h("div", "legend"); legend.forEach(([name, color]) => { const s = h("span"), i = h("i"); i.style.background = color; s.append(i, name); l.append(s); }); c.append(l); }
+  const svg = el("svg"); c.append(svg);
+  const d = h("details"), wrap = h("div", "scroll"), t = h("table"), hr = h("tr");
+  cols.forEach(([, name]) => hr.append(h("th", "", name))); t.append(hr);
+  rows.forEach(r => { const tr = h("tr"); cols.forEach(([k]) => tr.append(h("td", "", r[k] == null ? "–" : typeof r[k] === "number" ? r[k].toLocaleString("en") : short(r[k])))); t.append(tr); });
+  wrap.append(t); d.append(h("summary", "", "Show table"), wrap); c.append(d);
+  document.getElementById("grid").append(c); return svg;
+}
+
+const roundTop = (x, y, w, b) => { const r = Math.min(4, b - y); return `M${x} ${b}V${y + r}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}V${b}z`; };
+
+function axes(svg, W, H, L, B, max, ticks, fmt) {
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const y = v => B - v / max * (B - 14);
+  ticks.forEach(v => { svg.append(el("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: v ? "var(--grid)" : "var(--axis)" }), el("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, fmt(v))); });
+  return y;
+}
+
+function columns(svg, rows, label, series, max, ticks, tipLines) {
+  const W = 480, H = 250, L = 28, B = 222, y = axes(svg, W, H, L, B, max, ticks, String), band = (W - L) / rows.length, bw = 24;
+  rows.forEach((r, i) => {
+    const mid = L + band * (i + .5), x0 = mid - (series.length * bw + (series.length - 1) * 2) / 2;
+    const g = el("rect", { class: "hit", x: L + band * i, y: 0, width: band, height: B, fill: "transparent" }), marks = el("g", { class: "m", "pointer-events": "none" });
+    series.forEach(([k, color], j) => { if (r[k] == null) return; const x = x0 + j * (bw + 2);
+      marks.append(el("path", { d: roundTop(x, y(r[k]), bw, B), fill: color }), el("text", { class: "v", x: x + bw / 2, y: y(r[k]) - 5, "text-anchor": "middle" }, r[k].toFixed(2))); });
+    hover(g, short(r[label]), tipLines(r)); svg.append(g, marks, el("text", { x: mid, y: B + 18, "text-anchor": "middle" }, short(r[label])));
+  });
+}
+
+function bars(svg, rows, label, key, max, tipLines) {
+  const W = 480, step = 22, L = 34, H = rows.length * step + 4; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  rows.forEach((r, i) => {
+    const y = i * step + 4, w = r[key] / max * (W - L - 50), hit = el("rect", { class: "hit", x: 0, y: y - 4, width: W, height: step, fill: "transparent" });
+    hover(hit, r[label], tipLines(r));
+    svg.append(hit, el("path", { class: "m", "pointer-events": "none", fill: "var(--s1)", d: `M${L} ${y}h${w - 4}q4 0 4 4v6q0 4 -4 4h${4 - w}z` }),
+      el("text", { x: L - 8, y: y + 11, "text-anchor": "end" }, r[label]), el("text", { class: "v", x: L + w + 6, y: y + 11 }, r[key].toFixed(1) + "%"));
+  });
+}
+
+function line(svg, rows, key, max, ticks, fmt, tipLines, marks) {
+  const W = 480, H = 250, L = 34, B = 222, y = axes(svg, W, H, L, B, max, ticks, fmt), x = i => L + 12 + i * (W - L - 24) / (rows.length - 1), gap = x(1) - x(0);
+  svg.append(el("path", { d: rows.map((r, i) => (i ? "L" : "M") + x(i) + " " + y(r[key])).join(""), fill: "none", stroke: "var(--s1)", "stroke-width": 2, "stroke-linejoin": "round" }));
+  rows.forEach((r, i) => {
+    if (i % 4 === 0) svg.append(el("text", { x: x(i), y: B + 18, "text-anchor": "middle" }, r.month));
+    if (marks[r.month]) svg.append(el("circle", { cx: x(i), cy: y(r[key]), r: 4, fill: "var(--s1)", stroke: "var(--card)", "stroke-width": 2 }), el("text", rows[i + 1] && marks[rows[i + 1].month] ? { class: "v", x: x(i) - 9, y: y(r[key]) + 4, "text-anchor": "end" } : { class: "v", x: x(i), y: y(r[key]) - 9, "text-anchor": "middle" }, marks[r.month]));
+    const hit = el("rect", { class: "hit", x: x(i) - gap / 2, y: 0, width: gap, height: B, fill: "transparent" }), cur = el("g", { opacity: 0, "pointer-events": "none" });
+    cur.append(el("line", { x1: x(i), x2: x(i), y1: 14, y2: B, stroke: "var(--axis)" }), el("circle", { cx: x(i), cy: y(r[key]), r: 4, fill: "var(--s1)" }));
+    hover(hit, r.month, tipLines(r));
+    ["pointerenter", "focus"].forEach(e => hit.addEventListener(e, () => cur.setAttribute("opacity", 1))); ["pointerleave", "blur"].forEach(e => hit.addEventListener(e, () => cur.setAttribute("opacity", 0)));
+    svg.append(cur, hit);
+  });
+}
+
+const st = D.survey_timing, buckets = st.filter(r => !r.lateness.startsWith("4")), matched = st.find(r => r.lateness.startsWith("4"));
+const before = buckets.reduce((a, r) => a + r.surveyed_before, 0), after = buckets.reduce((a, r) => a + r.surveyed_after, 0);
+const late = D.late_by_month.filter(r => r.month >= "2017"), gmv = D.monthly_revenue.filter(r => r.month >= "2017");
+const bad = late.filter(r => ["2017-11", "2018-02", "2018-03"].includes(r.month)).reduce((a, r) => a + r.share_of_all_late_pct, 0);
+
+[[Math.round(100 * before / (before + after)) + "%", "of reviewed late orders were surveyed before the parcel arrived"],
+ [Math.abs(matched.gap).toFixed(1) + " stars", "lower than orders equally late but surveyed after arrival"],
+ [Math.round(bad) + "%", "of all late orders were placed in just three months"],
+ [D.repeat_customers[0].returned_another_day_pct.toFixed(1) + "%", "of customers ever came back on another day"]]
+.forEach(([v, l]) => { const t = h("div", "card tile"); t.append(h("b", "", v), h("span", "sub", l)); document.getElementById("tiles").append(t); });
+
+columns(card("Late orders score lower when the survey beats the parcel", "Average review (1-5) of late orders. Only one order 8+ days late was surveyed after arrival, so it has no bar.", st,
+  [["lateness", "Lateness"], ["surveyed_before", "Before: orders"], ["score_before", "Before: score"], ["surveyed_after", "After: orders"], ["score_after", "After: score"]],
+  [["Surveyed before arrival", "var(--s1)"], ["Surveyed after arrival", "var(--s2)"]]),
+  buckets, "lateness", [["score_before", "var(--s1)"], ["score_after", "var(--s2)"]], 5, [0, 1, 2, 3, 4, 5],
+  r => [`${r.score_before} before arrival (${r.surveyed_before.toLocaleString("en")} orders)`, `${r.score_after ?? "too few"} after arrival (${r.surveyed_after.toLocaleString("en")} orders)`]);
+
+line(card("Late deliveries came in three bad months", "Share of delivered orders that arrived after the promised date, by purchase month.", late,
+  [["month", "Month"], ["delivered_orders", "Orders"], ["late_pct", "Late %"], ["median_handling_days", "Handling, days"], ["median_transit_days", "Transit, days"], ["p90_transit_days", "Slowest 10% transit"]]),
+  late, "late_pct", 22, [0, 5, 10, 15, 20], v => v + "%",
+  r => [`${r.late_pct}% late of ${r.delivered_orders.toLocaleString("en")}`, `Slowest 10% in transit ${r.p90_transit_days}+ days`], { "2017-11": "12%", "2018-02": "14%", "2018-03": "19%" });
+
+bars(card("The north-east and Rio wait on more late parcels", "Late share by customer state, for states with at least 500 delivered orders.", D.delivery_by_state,
+  [["state", "State"], ["delivered_orders", "Orders"], ["late_pct", "Late %"], ["median_days_to_deliver", "Median days"], ["avg_review", "Review"]]),
+  D.delivery_by_state, "state", "late_pct", 17.4, r => [`${r.late_pct}% late`, `${r.median_days_to_deliver} days median, ${r.avg_review} stars`]);
+
+line(card("Monthly revenue stopped growing in 2018", "Gross merchandise value (items plus freight), million BRL.", gmv,
+  [["month", "Month"], ["orders", "Orders"], ["gmv_brl", "GMV, BRL"], ["gmv_growth_pct", "Growth %"]]),
+  gmv, "gmv_brl", 1.35e6, [0, 4e5, 8e5, 12e5], v => (v / 1e6).toFixed(1),
+  r => [`${(r.gmv_brl / 1e6).toFixed(2)} million BRL`, `${r.orders.toLocaleString("en")} orders`], { "2017-11": "Black Friday" });
+</script>
+</body>
+</html>

@@ -19,14 +19,20 @@ THRESHOLDS = {
     "min_state_orders": 500,       # states in the delivery table
     "min_seller_orders": 5,        # late AND on-time orders a seller needs for the within-seller comparison
     "min_cohort_customers": 1000,  # cohorts in the retention table
+    "min_matched_reviews": 20,     # reviews per group, per day of lateness, in the survey-timing comparison
+    "min_route_history": 50,       # recent deliveries a route needs before the backtest sets a promise
 }
+
+
+def set_thresholds(con: duckdb.DuckDBPyConnection, overrides: dict | None = None) -> None:
+    for name, value in {**THRESHOLDS, **(overrides or {})}.items():
+        con.execute(f"SET VARIABLE {name} = {int(value)}")
 
 
 def connect(data: Path, thresholds: dict | None = None) -> duckdb.DuckDBPyConnection:
     """In-memory database with the views from sql/00_model.sql over the Parquet files in `data`."""
     con = duckdb.connect()
-    for name, value in {**THRESHOLDS, **(thresholds or {})}.items():
-        con.execute(f"SET VARIABLE {name} = {int(value)}")
+    set_thresholds(con, thresholds)
     model = (SQL / "00_model.sql").read_text(encoding="utf-8").replace("${DATA}", data.resolve().as_posix())
     con.execute(model)
     return con
@@ -50,7 +56,7 @@ def main() -> None:
     con = connect(args.data)
     for name in query_names():
         df = run_query(con, name)
-        df.to_csv(args.out / f"{name}.csv", index=False)
+        df.to_csv(args.out / f"{name}.csv", index=False, lineterminator="\n")
         print(f"\n== {name}\n{df.to_string(index=False)}")
 
 

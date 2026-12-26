@@ -2,33 +2,64 @@
 
 [![tests](https://github.com/shayanponnannamalchira/olist-sql-analytics/actions/workflows/tests.yml/badge.svg)](https://github.com/shayanponnannamalchira/olist-sql-analytics/actions/workflows/tests.yml)
 
-The analysis is written in SQL (DuckDB) over the public Olist dataset: about 99,000 orders placed on a Brazilian
-marketplace between September 2016 and August 2018, in eight related tables. Each question is one `.sql` file. Each
-query is tested on a small hand-built dataset whose answers are worked out by hand.
+Why do customers of a Brazilian marketplace leave bad reviews, and what should it fix first? This project answers that
+in SQL (DuckDB) over the public Olist dataset: about 99,000 orders in eight related tables, September 2016 to August
+2018. There are 14 analysis queries, each tested on small hand-built data whose answers are worked out by hand.
+
+**Main result: Olist often asks for a review before a late parcel has arrived.** 75% of reviewed late orders were
+surveyed before delivery. They score 1.2 stars lower than orders that were just as late but surveyed after arrival
+(95% CI 1.0 to 1.4).
+
+![Late orders by survey timing](results/figures/survey_timing.png)
+
+## Recommendations
+
+| # | Action | Evidence |
+|---|---|---|
+| 1 | Hold the review survey until the carrier confirms delivery, and A/B test it | 4,884 of 6,534 reviewed late orders were surveyed too early ([query](sql/10_survey_timing.sql)) |
+| 2 | Plan carrier capacity ahead of peaks | November 2017, February 2018 and March 2018 hold 48% of all late orders. The slowest 10% of parcels took 22-28 days in transit, against 14-17 in most of 2017, while median seller handling stayed at 2-3 days ([query](sql/11_late_by_month.sql)) |
+| 3 | Enforce the seller handover deadline | 9% of orders miss it; they are late 20.8% of the time, against 5.4% ([query](sql/12_seller_handover.sql)) |
+| 4 | Do not simply shorten promised dates | In a backtest, promising 2.7 fewer days raised late orders from 6.9% to 11.0% ([query](sql/13_promise_backtest.sql)) |
 
 ## Findings
 
-1. **Late deliveries drive bad reviews, and seller quality does not explain it.** 6.8% of delivered orders arrived
-   after the promised date. Orders that arrived on time or early average 4.2-4.3 stars. Orders 8+ days late average 1.7 stars,
-   and 80% of them get 1 or 2 stars. A late order could simply come from a bad seller, so the gap was also measured
-   within each seller (304 sellers). The within-seller gap is -2.02 stars, against -2.04 pooled, so almost none of
-   the gap comes from which sellers ship late.
-2. **Promised dates are padded.** 79% of orders arrive a week or more before the estimate (median: 12 days early).
-   Customers mostly judge the delivery against the promise, so a tighter estimate would turn some "early" orders
-   into "late" ones. It should not be shortened without watching the late rate.
-3. **Lateness is regional.** In São Paulo state 4.5% of orders are late, with a 7-day median delivery. In Maranhão
-   it is 17.4% and 19 days, and the average review falls from 4.23 to 3.81.
-4. **Almost nobody comes back.** Only 3.0% of customers ever placed a second order, and they bring 5.7% of revenue.
-   No monthly cohort had more than 2.3% of customers buy again within six months. Growth came from new customers.
-5. **Revenue is concentrated in few sellers.** The top 5% of the 3,053 sellers make 53% of item revenue; the top 20%
-   make 83%.
-6. **Growth flattened in 2018.** Monthly GMV rose from about 0.14 million BRL (January 2017) to about 1.1 million
-   (January 2018), then stayed near that level until the data ends. November 2017 (Black Friday) is the largest month.
+1. **Late orders get bad reviews, and seller quality does not explain it.** Orders on time or early average 4.2-4.3
+   stars; orders 8+ days late average 1.7. A late order could simply come from a bad seller, so late and on-time orders
+   were also compared within each of 304 sellers. The gap barely moves: -2.02 stars (95% CI -2.06 to -1.97) against
+   -2.04 pooled.
+2. **Part of that gap is about when the customer is asked.** Among orders late by the same number of days, those
+   surveyed before arrival average 2.2 stars and those surveyed after average 3.4. Almost every order 8+ days late was
+   surveyed before it arrived, so its score rates the wait, not the product.
+3. **Most lateness is not the seller's missed deadline.** 72% of late orders were handed to the carrier on time.
+4. **Promised dates are padded, but the padding does work.** 79% of reviewed orders arrive a week or more early. A rule
+   using only past deliveries on the same route (seller state to customer state) could not beat Olist's own estimates
+   by much: at its 95th percentile it cut late orders from 6.9% to 6.4% and needed 1.6 more promised days.
+5. **Lateness is regional.** In São Paulo state 4.5% of orders are late, with a 7-day median delivery. In Maranhão it
+   is 17.4% and 19 days.
+6. **Almost nobody comes back.** 3.0% of customers placed a second order, and only 2.2% did so on a different day.
+   After a late first order, 1.35% return within 180 days, against 1.85% (difference -0.51 points, 95% CI -0.96 to
+   -0.06).
+7. **Revenue is concentrated, and growth stopped.** The top 5% of 3,053 sellers make 53% of item revenue. Monthly GMV
+   rose from 0.14 million BRL (January 2017) to 1.1 million (January 2018), then stayed near that level.
 
-![Review score by lateness](results/figures/lateness_vs_review.png)
+![Late deliveries by month](results/figures/late_by_month.png)
 
-These are associations in observational data. The within-seller comparison removes one confounder (the seller),
-not all of them: a late order may also be a large, heavy or remote one.
+These are associations in observational data. The survey comparison matches on days late, but not on everything else
+that may differ between the two groups, which is why recommendation 1 is an A/B test and not a promised gain.
+
+**Dashboard:** [`docs/index.html`](docs/index.html) is a single-file interactive page. Download it and open it in a
+browser.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    A[8 Parquet files] --> B[00_model.sql<br/>typed views, one row per order]
+    B --> C[14 analysis queries]
+    C --> D[results/*.csv]
+    D --> E[charts and dashboard]
+    T[hand-built test data] --> B
+```
 
 ## Questions and queries
 
@@ -39,11 +70,16 @@ not all of them: a late order may also be a large, heavy or remote one.
 | [`02_monthly_revenue.sql`](sql/02_monthly_revenue.sql) | GMV and month-on-month growth | `LAG` over a named window, gap-safe growth |
 | [`03_delivery_by_state.sql`](sql/03_delivery_by_state.sql) | Late rate and delivery time by state | `median`, `HAVING` |
 | [`04_lateness_vs_review.sql`](sql/04_lateness_vs_review.sql) | Review score by days late | `CASE` buckets |
-| [`05_lateness_within_seller.sql`](sql/05_lateness_within_seller.sql) | Does the review gap survive within a seller? | `FILTER` aggregates, weighted average |
+| [`05_lateness_within_seller.sql`](sql/05_lateness_within_seller.sql) | Does the review gap survive within a seller? | `FILTER` aggregates, stratified mean with confidence interval |
 | [`06_cohort_retention.sql`](sql/06_cohort_retention.sql) | Monthly cohorts, repeat purchase after 1-6 months | `date_diff`, cohort table |
 | [`07_repeat_customers.sql`](sql/07_repeat_customers.sql) | Share of repeat customers and their revenue | person-level grain |
 | [`08_seller_concentration.sql`](sql/08_seller_concentration.sql) | Revenue share of the top x% of sellers | `row_number`, window totals |
 | [`09_category_performance.sql`](sql/09_category_performance.sql) | Top categories: revenue, late rate, reviews | multi-table joins |
+| [`10_survey_timing.sql`](sql/10_survey_timing.sql) | Was the review requested before the parcel arrived? | matching on days late, confidence interval |
+| [`11_late_by_month.sql`](sql/11_late_by_month.sql) | When were orders late, and which stage slowed? | window over aggregates, `quantile_cont` |
+| [`12_seller_handover.sql`](sql/12_seller_handover.sql) | How much lateness starts with a missed seller deadline? | share-of-total windows |
+| [`13_promise_backtest.sql`](sql/13_promise_backtest.sql) | Could promised dates be shorter? | 90-day range join without look-ahead, list quantiles |
+| [`14_late_first_order_repeat.sql`](sql/14_late_first_order_repeat.sql) | Do customers return after a late first order? | `EXISTS`, equal follow-up time, two-proportion interval |
 
 Results of every query are in [`results/`](results/).
 
@@ -56,7 +92,7 @@ rows and no deliveries before purchase. Several issues are accepted, and each is
 |---|---|---|
 | Orders with no items | 775 | Mostly cancelled; excluded from revenue |
 | "Delivered" with no delivery date | 8 | Excluded from delivery analysis |
-| Handed to carrier before purchase | 166 | Carrier date not used |
+| Handed to carrier before purchase | 166 | Excluded where the carrier date is used |
 | Payment differs from items + freight by over 1 BRL | 249 | Revenue uses items + freight |
 | Orders with several reviews | 555 | Latest review kept |
 
@@ -67,8 +103,9 @@ Two choices that matter: `customer_id` is new on every order, so repeat behaviou
 
 ```bash
 pip install -r requirements.txt
-python run.py            # runs every query, writes results/*.csv, prints the tables (about 2 seconds)
-python scripts/plot.py   # redraws the charts
+python run.py                       # runs every query, writes results/*.csv, prints the tables
+python scripts/plot.py              # redraws the charts
+python scripts/build_dashboard.py   # rebuilds docs/index.html
 pytest -q
 ```
 
@@ -79,10 +116,13 @@ sizes for the tables (for example, states with at least 500 orders) are set in `
 
 ## Tests
 
-The tests build a dataset of six orders, two sellers and five people, where every answer can be checked by hand:
-days late, which review is kept, the data-quality counts, growth across a missing month, the lateness buckets, the
-within-seller gap, the repeat rate and seller concentration. Deliberately breaking a query (for example, keeping the
-oldest review instead of the newest) makes them fail.
+The main test dataset has six orders, two sellers and five people, so every answer can be checked by hand: days late,
+which review is kept, growth across a missing month, the within-seller gap, seller concentration. Queries that need
+other shapes get their own small tables. One test puts a very slow delivery in the future and checks that the promise
+backtest cannot see it.
+
+CI runs the linter and tests, then reruns every query on the full data and fails if the committed results or dashboard
+differ.
 
 ## Limitations
 
