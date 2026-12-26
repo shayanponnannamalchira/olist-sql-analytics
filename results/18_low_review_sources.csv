@@ -1,0 +1,4 @@
+order_group,orders,share_of_orders_pct,low_reviews,share_of_low_reviews_pct,low_review_pct
+1: on time or early,89936,93.2,8584,67.6,9.5
+"2: late, surveyed after arrival",1650,1.7,421,3.3,25.5
+"3: late, surveyed before arrival",4884,5.1,3687,29.0,75.5

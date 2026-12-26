@@ -31,6 +31,9 @@ def facts(r: dict[str, pd.DataFrame]) -> dict[str, str]:
     repeat = r["repeat_customers"].iloc[0]
     back = r["late_first_order_repeat"].set_index("comparison").loc["2: same state and purchase month"]
     top = r["seller_concentration"].set_index("top_pct")
+    low = r["low_review_sources"].set_index("order_group").loc["3: late, surveyed before arrival"]
+    risk = r["late_early_warning"].set_index("risk_group")
+    plan = r["ab_test_plan"].set_index("smallest_effect_stars").loc[0.3]
     dq = r["data_quality"].set_index("check_name")["failures"]
     return {
         "before": f"{before:,}", "late": f"{late:,}", "before_pct": f"{100 * before / late:.0f}%",
@@ -63,6 +66,10 @@ def facts(r: dict[str, pd.DataFrame]) -> dict[str, str]:
         "dq_multi": f"{dq['orders with more than one review']}",
         "dq_shared": f"{dq['review_id used on more than one order']}",
         "dq_carrier": f"{dq['handed to carrier before purchase']}",
+        "low_share": f"{low['share_of_low_reviews_pct']:.0f}%", "low_orders": f"{low['share_of_orders_pct']:.0f}%",
+        "risk_caught": f"{risk.loc[1, 'share_of_late_pct']:.0f}%", "risk_late": f"{risk.loc[1, 'late_pct']:.0f}%",
+        "risk_low": f"{risk.loc[10, 'late_pct']:.0f}%",
+        "ab_n": f"{plan['orders_per_group']:.0f}", "ab_months": f"{plan['months_needed']:.1f}",
         "queries": str(len(r)),
     }
 

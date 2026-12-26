@@ -75,7 +75,8 @@ footer{padding:32px 0 48px;color:var(--muted);font-size:15px}
 <section>
 <h2>What I would change first</h2>
 <ol class="actions">
-<li><b>{{before}}</b><div><h3>Hold the survey until the parcel is delivered</h3><p>That many of {{late}} reviewed late orders were surveyed too early. Run it as an A/B test, because this data can show the gap but not prove what closing it would gain.</p></div></li>
+<li><b>{{low_share}}</b><div><h3>Hold the survey until the parcel is delivered</h3><p>This share of all 1 and 2 star reviews came from late orders surveyed before arrival, which are only {{low_orders}} of delivered orders. Test it first: detecting a 0.3 star change needs about {{ab_n}} orders per group, or {{ab_months}} months.</p></div></li>
+<li><b>{{risk_caught}}</b><div><h3>Warn customers when a risky parcel is handed over</h3><p>A simple score on handover day puts this share of late orders in its riskiest tenth of parcels.</p></div></li>
 <li><b>{{bad_share}}</b><div><h3>Book carrier capacity before the peaks</h3><p>Three months hold this share of all late orders, with only {{bad_orders}} of deliveries. The delay was mostly in transit, not at the seller.</p></div></li>
 <li><b>{{miss_late}}</b><div><h3>Enforce the seller handover deadline</h3><p>This is the late rate when a seller misses the deadline to hand over the parcel, against {{met_late}} when they meet it. {{miss_orders}} of orders miss it.</p></div></li>
 <li><b>{{p90_late}}</b><div><h3>Leave the promised dates alone</h3><p>This is how many orders would be late if promises were {{p90_saved}} days shorter on average. Today it is {{olist_late}}.</p></div></li>
@@ -84,8 +85,8 @@ footer{padding:32px 0 48px;color:var(--muted);font-size:15px}
 
 <section>
 <h2>An unhappy review often means the parcel is not there yet</h2>
-<p>Among orders 1 to 7 days late, customers who answered before the parcel came gave about {{sent_before_answered_before}} stars. Those who were surveyed early but answered after it came gave {{sent_before_answered_after}}, close to the {{sent_after_answered_after}} from customers surveyed after arrival.</p>
-<p>Customers choose when to answer, so the fairer test compares everyone surveyed early with everyone surveyed later. Holding the days late fixed, the gap is {{gap}} stars (95% interval {{gap_lo}} to {{gap_hi}}). It stays between {{check_lo}} and {{check_hi}} when state, month or promised time is held fixed too.</p>
+<p>Olist surveyed {{before}} of {{late}} reviewed late orders before arrival. Among orders 1 to 7 days late, customers who answered before the parcel came gave about {{sent_before_answered_before}} stars. Those who were surveyed early but answered after it came gave {{sent_before_answered_after}}, close to the {{sent_after_answered_after}} from customers surveyed after arrival.</p>
+<p>Customers choose when to answer, so the fairer test compares everyone surveyed early with everyone surveyed later. Holding the days late fixed, the gap is {{gap}} stars (95% interval {{gap_lo}} to {{gap_hi}}). It stays between {{check_lo}} and {{check_hi}} in five stricter checks.</p>
 <div class="pair">
 <figure><h3>Score follows when the review was written</h3><figcaption>Average review, orders 1 to 7 days late.</figcaption><div data-chart="answer"></div></figure>
 <figure><h3>The gap survives every stricter comparison</h3><figcaption>Stars lost when surveyed before arrival, with 95% intervals.</figcaption><div data-chart="checks"></div></figure>
@@ -98,6 +99,13 @@ footer{padding:32px 0 48px;color:var(--muted);font-size:15px}
 <p>In November 2017, February 2018 and March 2018 the slowest tenth of parcels spent at least {{bad_p90_lo}} to {{bad_p90_hi}} days in transit, against {{ok_p90}} in October 2017. Sellers still typically handed parcels over in two to three days. Overall, {{met_share}} of late orders had left the seller on time.</p>
 <figure><h3>Late orders by purchase month</h3><figcaption>Share of delivered orders that arrived after the promised date.</figcaption><div data-chart="months"></div></figure>
 <figure><h3>Late orders by customer state</h3><figcaption>Maranhão (MA): {{ma_late}} late and {{ma_days}} days typical delivery. São Paulo (SP): {{sp_late}} and {{sp_days}} days. States with at least 500 delivered orders.</figcaption><div data-chart="states"></div></figure>
+</section>
+
+<section>
+<h2>Risky parcels can be spotted on handover day</h2>
+<p>When the seller hands a parcel over, compare the days left before the promise with how long recent parcels took on the same route. The more of them that needed longer, the higher the risk.</p>
+<p>In the riskiest tenth, {{risk_late}} of parcels arrived late, against {{risk_low}} in the safest tenth. The score uses only parcels delivered before the month began. It is good for deciding whom to warn, but it misses most late orders, so it cannot replace fixing the causes.</p>
+<figure><h3>Late orders by risk score</h3><figcaption>Share of parcels that arrived late, in ten equal groups from riskiest to safest.</figcaption><div data-chart="risk"></div></figure>
 </section>
 
 <section>
@@ -188,6 +196,13 @@ const charts = {
     draw(svg, W) { this.rows.forEach((r, i) => { const y = i * 24, w = r.late_pct / 17.4 * (W - 90);
       svg.append(text(26, y + 13, r.state, "end"), rect(36, y + 2, w, 14, BLUE), text(w + 44, y + 13, r.late_pct.toFixed(1) + "%", "start", "v"),
         hover(rect(0, y - 3, W, 24), r.state, [r.late_pct + "% of " + n(r.delivered_orders) + " late", r.median_days_to_deliver + " days typical delivery"])); }); return this.rows.length * 24; } },
+
+  risk: { rows: D.late_early_warning, cols: { risk_group: "Risk group", orders: "Orders", lowest_score: "Lowest score", late_pct: "Late %", share_of_late_pct: "Share of late orders %", cumulative_share_of_late_pct: "Running total %" },
+    draw(svg, W) { const L = 44, B = 220, y = yAxis(svg, W, L, 20, B, 26, [0, 5, 10, 15, 20, 25], v => v + "%"), step = (W - L) / 10, bw = Math.min(34, step - 4);
+      this.rows.forEach((r, i) => { const mid = L + step * (i + .5), top = y(r.late_pct), name = i === 0 ? "Riskiest" : i === 9 ? "Safest" : "";
+        svg.append(rect(mid - bw / 2, top, bw, B - top, BLUE)); if (name) svg.append(text(mid, top - 7, Math.round(r.late_pct) + "%", "middle", "v"), text(i ? W : L, B + 20, name, i ? "end" : "start"));
+        svg.append(hover(rect(mid - step / 2, 0, step, B), "Risk group " + r.risk_group, [r.late_pct + "% late", r.share_of_late_pct + "% of all late orders"])); });
+      return B + 28; } },
 
   promise: { rows: D.promise_backtest, cols: { rule: "Rule", orders: "Orders", avg_promised_days: "Average promise, days", late_pct: "Late %" },
     draw(svg, W) { const L = 44, B = 250, y = yAxis(svg, W, L, 12, B, 12, [0, 3, 6, 9, 12], v => v + "%"), x = v => L + (v - 19) / 11.5 * (W - L);

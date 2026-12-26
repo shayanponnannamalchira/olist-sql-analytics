@@ -4,11 +4,12 @@
 
 Why do customers of a Brazilian marketplace leave bad reviews, and what should it fix first? This project answers that
 in SQL (DuckDB) over the public Olist dataset: about 99,000 orders in eight related tables, September 2016 to August
-2018. There are 17 analysis queries, each tested on small hand-built data whose answers are worked out by hand.
+2018. There are 20 analysis queries, each tested on small hand-built data whose answers are worked out by hand.
 
 **Main result: Olist often asks for a review before a late parcel has arrived.** 75% of reviewed late orders were
 surveyed before delivery. They score 1.2 stars lower than orders that were just as late but surveyed after arrival
-(95% CI 1.0 to 1.4). The gap holds when customer state, purchase month or promised time is also held fixed.
+(95% CI 1.0 to 1.4). The gap holds in five stricter checks, including fixed customer state, fixed purchase
+month and errors clustered by seller. These orders are 5% of deliveries but 29% of all 1 and 2 star reviews.
 
 **[Project report (PDF)](docs/Olist_Project_Report.pdf)** or the [interactive version](docs/index.html) (download and
 open in a browser).
@@ -19,10 +20,11 @@ open in a browser).
 
 | # | Action | Evidence |
 |---|---|---|
-| 1 | Hold the review survey until the carrier confirms delivery, and A/B test it | 4,884 of 6,534 reviewed late orders were surveyed too early ([query](sql/10_survey_timing.sql)) |
-| 2 | Plan carrier capacity ahead of peaks | November 2017, February 2018 and March 2018 hold 48% of all late orders. The slowest 10% of parcels took 22-28 days in transit, against 14-17 in most of 2017, while median seller handling stayed at 2-3 days ([query](sql/11_late_by_month.sql)) |
-| 3 | Enforce the seller handover deadline | 9% of orders miss it; they are late 20.8% of the time, against 5.4% ([query](sql/12_seller_handover.sql)) |
-| 4 | Do not simply shorten promised dates | In a backtest, promising 2.7 fewer days raised late orders from 6.9% to 11.0% ([query](sql/13_promise_backtest.sql)) |
+| 1 | Hold the review survey until the carrier confirms delivery, and A/B test it | 4,884 of 6,534 reviewed late orders were surveyed too early ([query](sql/10_survey_timing.sql)). Detecting a 0.3 star change needs about 427 orders per group, or 2.4 months ([plan](sql/20_ab_test_plan.sql)) |
+| 2 | Warn customers when a risky parcel is handed to the carrier | A score built only from past deliveries puts 36% of late orders in its riskiest tenth, where 24.9% arrive late against 1.8% in the safest tenth ([query](sql/19_late_early_warning.sql)) |
+| 3 | Plan carrier capacity ahead of peaks | November 2017, February 2018 and March 2018 hold 48% of all late orders. The slowest 10% of parcels took 22-28 days in transit, against 14-17 in most of 2017, while median seller handling stayed at 2-3 days ([query](sql/11_late_by_month.sql)) |
+| 4 | Enforce the seller handover deadline | 9% of orders miss it; they are late 20.8% of the time, against 5.4% ([query](sql/12_seller_handover.sql)) |
+| 5 | Do not simply shorten promised dates | In a backtest, promising 2.7 fewer days raised late orders from 6.9% to 11.0% ([query](sql/13_promise_backtest.sql)) |
 
 ## Findings
 
@@ -56,7 +58,7 @@ that may differ between the two groups, which is why recommendation 1 is an A/B 
 ```mermaid
 flowchart LR
     A[8 Parquet files] --> B[00_model.sql<br/>typed views, one row per order]
-    B --> C[17 analysis queries]
+    B --> C[20 analysis queries]
     C --> D[results/*.csv]
     D --> E[charts and report]
     T[hand-built test data] --> B
@@ -82,8 +84,11 @@ flowchart LR
 | [`13_promise_backtest.sql`](sql/13_promise_backtest.sql) | Could promised dates be shorter? | 90-day range join without look-ahead, list quantiles |
 | [`14_late_first_order_repeat.sql`](sql/14_late_first_order_repeat.sql) | Do customers return after a late first order? | `EXISTS`, equal follow-up time, matching on state and month |
 | [`15_survey_by_day.sql`](sql/15_survey_by_day.sql) | From which day late does the survey come first? | conditional counts |
-| [`16_survey_robustness.sql`](sql/16_survey_robustness.sql) | Does the survey gap survive stricter matching? | five matching designs in one query, `SEMI JOIN` |
+| [`16_survey_robustness.sql`](sql/16_survey_robustness.sql) | Does the survey gap survive stricter matching? | five matching designs, `SEMI JOIN`, cluster-robust errors |
 | [`17_answer_timing.sql`](sql/17_answer_timing.sql) | Does the score follow when the review was sent or answered? | two-way breakdown |
+| [`18_low_review_sources.sql`](sql/18_low_review_sources.sql) | Where do 1 and 2 star reviews come from? | shares over grouped windows |
+| [`19_late_early_warning.sql`](sql/19_late_early_warning.sql) | Can a late order be spotted at handover? | time-safe scoring, `ntile`, running totals |
+| [`20_ab_test_plan.sql`](sql/20_ab_test_plan.sql) | How long would the survey A/B test take? | power calculation |
 
 Results of every query are in [`results/`](results/).
 
@@ -131,6 +136,8 @@ differ. The numbers in the report text are filled in from the query results, so 
 
 ## Limitations
 
+- The early-warning score ranks parcels well enough to pick whom to warn, but it is not a calibrated probability: it
+  misses 64% of late orders outside the top tenth. Orders never delivered are not in the evaluation.
 - The data is a sample released by Olist, not the full marketplace, and ends in August 2018.
 - This copy has 100,000 review rows; the current Kaggle version has 99,224 after Olist removed some. Counts that
   involve reviews can differ slightly from analyses of the newer file.

@@ -257,7 +257,7 @@ def test_survey_by_day_and_robustness():
     rows += [("RJ", 2, s, True) for s in (4, 4)] + [("RJ", 2, s, False) for s in (5, 5)] + [("MG", 20, 1, True)]
     df = pd.DataFrame(rows, columns=["customer_state", "days_late", "review_score", "surveyed_before_delivery"])
     df = df.assign(order_id=[f"o{i}" for i in range(len(df))], is_late=True, promised_days=14,
-                   purchase_month=pd.Timestamp("2017-01-01"))
+                   purchase_month=pd.Timestamp("2017-01-01"), n_sellers=1, seller_id=df["customer_state"])
     # o0 (score 1, before) has a second review, so the last check drops it and SP/RJ are pooled over seven orders
     reviews = pd.DataFrame({"order_id": [*df["order_id"], "o0"]})
     db = _bare(delivered=df, reviews=reviews)
@@ -271,6 +271,11 @@ def test_survey_by_day_and_robustness():
     assert r.loc["2: days late and customer state", ["strata", "gap"]].tolist() == [2, -1.5]
     assert r.loc["2: days late and customer state", "gap_ci_low"] == -1.5      # no spread inside a state
     assert r.loc["5: days late, orders with one review only", "gap"] == -1.0   # 3 against 4
+    # One seller per state. Pull of SP: early (1 - 2.5) * 2 / 4 = -0.75, later -(3 - 4) * 2 / 4 = 0.5, total -0.25.
+    # RJ is the mirror image, +0.25. Clustered standard error = sqrt(2 * 0.25^2) = 0.354.
+    c = r.loc["6: days late, errors clustered by seller"]
+    assert c["gap"] == -1.5
+    assert c["gap_ci_low"] == pytest.approx(-1.5 - 1.96 * 0.125 ** 0.5, abs=0.006)
 
 
 def test_answer_timing():
@@ -307,3 +312,42 @@ def test_cohort_retention():
     r = run_query(_bare(order_facts=df), "06_cohort_retention").set_index("cohort")
     assert r.index.tolist() == ["2017-01"]
     assert r.loc["2017-01"].tolist() == [4, 25.0, 25.0, 25.0, 50.0]
+
+
+def test_low_review_sources(con):
+    s = run_query(con, "18_low_review_sources").set_index("order_group")
+    # low reviews: o2 (score 2, late, surveyed after) and o4 (score 1, late, surveyed before)
+    assert s["orders"].tolist() == [3, 1, 1]
+    assert s["share_of_low_reviews_pct"].tolist() == [0.0, 50.0, 50.0]
+    assert s.loc["3: late, surveyed before arrival", "share_of_orders_pct"] == 20.0
+
+
+def test_early_warning_scores_only_from_past_transit():
+    def order(name, shipped, transit, left):
+        s = pd.Timestamp(shipped)
+        return {"order_id": name, "seller_id": "s", "customer_state": "RJ", "n_sellers": 1, "purchased_at": s,
+                "shipped_at": s, "delivered_at": s + pd.Timedelta(days=transit), "estimated_at": s + pd.Timedelta(days=left),
+                "is_late": transit > left}
+
+    # January: transits of 2, 4, 6, 8 days. A 30-day parcel sent on 20 January is still out on 1 February: not history.
+    # February: 3 days left, so 3 of 4 past parcels were slower (0.75) and it is late; 7 days left scores 0.25; 9 scores 0.
+    rows = [order(f"j{t}", "2017-01-02", t, 20) for t in (2, 4, 6, 8)] + [order("j30", "2017-01-20", 30, 40)]
+    rows += [order("a", "2017-02-03", 5, 3), order("b", "2017-02-03", 5, 7), order("c", "2017-02-03", 5, 9)]
+    sellers = pd.DataFrame({"seller_id": ["s"], "seller_state": ["SP"]})
+    w = run_query(_bare(delivered=pd.DataFrame(rows), sellers=sellers), "19_late_early_warning")
+    assert w["orders"].tolist() == [1, 1, 1]                   # January orders have no history and get no score
+    assert w["lowest_score"].tolist() == [0.75, 0.25, 0.0]
+    assert w["late_pct"].tolist() == [100.0, 0.0, 0.0]
+    assert w["cumulative_share_of_late_pct"].tolist() == [100.0, 100.0, 100.0]
+
+
+def test_ab_test_plan():
+    # late scores 1, 1, 5, 5: variance 16 / 3. Two months with 2 and 4 eligible orders: 3 a month.
+    rows = [("2017-01-01", True, True, s) for s in (1, 5)] + [("2017-02-01", True, True, s) for s in (1, 5, None, None)]
+    rows += [("2017-02-01", False, False, 5)]
+    df = pd.DataFrame(rows, columns=["purchase_month", "is_late", "surveyed_before_delivery", "review_score"])
+    df["purchase_month"] = pd.to_datetime(df["purchase_month"])
+    p = run_query(_bare(delivered=df), "20_ab_test_plan").set_index("smallest_effect_stars")
+    # 2 * 2.8^2 * (16 / 3) / 1^2 = 83.6, rounded up to 84 a group; 168 orders at 3 a month take 56 months
+    assert p.loc[1.0, ["orders_per_group", "eligible_orders_per_month", "months_needed"]].tolist() == [84, 3, 56]
+    assert p.loc[0.5, "orders_per_group"] == 335               # four times 83.6, rounded up
