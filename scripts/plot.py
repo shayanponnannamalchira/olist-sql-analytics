@@ -87,8 +87,8 @@ def main() -> None:
     FIG.mkdir(exist_ok=True)
     survey_timing()
     lateness_vs_review()
-    monthly_line("11_late_by_month.csv", "late_pct", 1, "% of delivered orders", "Late deliveries came in three bad months",
-                 "late_by_month", {"2017-11": "Nov 12%", "2018-02": "Feb 14%", "2018-03": "Mar 19%"})
+    monthly_line("11_late_by_month.csv", "late_pct", 1, "% of delivered orders", "Late deliveries peaked in Nov 2017, Feb 2018 and Mar 2018",
+                 "late_by_month", {"2017-11": "12%", "2018-02": "14%", "2018-03": "19%"})
     monthly_line("02_monthly_revenue.csv", "gmv_brl", 1e6, "GMV, million BRL", "Monthly GMV stopped growing in 2018",
                  "monthly_gmv", {"2017-11": "Black Friday month"})
 
