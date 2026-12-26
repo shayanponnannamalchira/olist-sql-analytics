@@ -118,8 +118,8 @@ def survey_tab() -> None:
                  help="Surveyed before minus surveyed after, matched on exact days late")
         b.caption(f"At equal lateness, 95% CI {m['gap_ci_low']:.2f} to {m['gap_ci_high']:.2f}")
     else:
-        b.metric("Score gap", "Too few orders")
-        b.caption(f"Needs {THRESHOLDS['min_matched_reviews']} orders on each side for the same day late")
+        b.metric("Score gap", "No result")
+        b.caption(f"Too few orders: needs {THRESHOLDS['min_matched_reviews']} orders on each side for the same day late")
     if len(early):
         e = early.iloc[0]
         c.metric("Share of low reviews", f"{e['share_of_low_reviews_pct']:.0f}%")

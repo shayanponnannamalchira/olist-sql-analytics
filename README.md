@@ -11,14 +11,15 @@ surveyed before delivery. They score 1.2 stars lower than orders that were just 
 (95% CI 1.0 to 1.4). The gap holds in five stricter checks, including fixed customer state, fixed purchase
 month and errors clustered by seller. These orders are 5% of deliveries but 29% of all 1 and 2 star reviews.
 
-**[Project report (PDF)](docs/Olist_Project_Report.pdf)** or the [interactive version](docs/index.html) (download and
+**[Live dashboard](https://olist-sql-analyticss.streamlit.app/)**, **[project report (PDF)](docs/Olist_Project_Report.pdf)** or the [interactive version](docs/index.html) (download and
 open in a browser).
 
 ![Late orders by survey timing](results/figures/survey_timing.png)
 
 ## Dashboard
 
-`streamlit run app.py` opens a dashboard that runs these same SQL files:
+The [live dashboard](https://olist-sql-analyticss.streamlit.app/) runs these same SQL files. To open it on your own
+computer, use `streamlit run app.py`.
 
 - **Survey timing:** filter by state and month, and see whether the review gap holds there
 - **Parcel risk:** pick a route and the days left, and get the early-warning score with the past deliveries behind it

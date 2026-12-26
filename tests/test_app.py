@@ -73,7 +73,7 @@ def test_page_shows_the_headline_numbers(page):
 def test_controls(page):
     page.multiselect(key="states").set_value(["RR"]).run()          # tiny state: no matched comparison
     assert not page.exception
-    assert metrics(page)["Score gap"] == "Too few orders"
+    assert metrics(page)["Score gap"] == "No result"
     page.select_slider(key="months").set_value(("2017-01", "2017-01")).run()
     assert not page.exception and page.info                         # nothing late there: explains why
     page.selectbox(key="origin").set_value("AC").run()              # no route history
