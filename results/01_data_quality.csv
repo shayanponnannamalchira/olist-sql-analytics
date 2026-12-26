@@ -8,4 +8,5 @@ delivered before purchase,0,impossible timestamps
 handed to carrier before purchase,166,accepted: data-entry errors; excluded where the carrier date is used
 payments differ from items + freight by more than 1 BRL,249,accepted: vouchers and interest on instalments; revenue uses items + freight
 orders with more than one review,555,accepted: the latest review is kept
+review_id used on more than one order,802,accepted: one survey can cover several orders; reviews are always joined on order_id
 review score outside 1-5,0,domain

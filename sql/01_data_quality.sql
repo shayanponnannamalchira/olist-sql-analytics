@@ -38,6 +38,10 @@ SELECT 'orders with more than one review',
        (SELECT count(*) FROM (SELECT order_id FROM reviews GROUP BY 1 HAVING count(*) > 1)),
        'accepted: the latest review is kept'
 UNION ALL
+SELECT 'review_id used on more than one order',
+       (SELECT count(*) FROM (SELECT review_id FROM reviews GROUP BY 1 HAVING count(DISTINCT order_id) > 1)),
+       'accepted: one survey can cover several orders; reviews are always joined on order_id'
+UNION ALL
 SELECT 'review score outside 1-5',
        (SELECT count(*) FROM reviews WHERE review_score NOT BETWEEN 1 AND 5),
        'domain';

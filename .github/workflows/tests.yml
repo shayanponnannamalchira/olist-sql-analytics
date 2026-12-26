@@ -6,8 +6,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -15,7 +15,7 @@ jobs:
       - run: ruff check .
       - run: pytest -q
       - run: python run.py > /dev/null
-      - run: python scripts/build_dashboard.py
+      - run: python scripts/build_report.py
       - run: python scripts/plot.py
-      - name: Committed results and dashboard match a fresh run
-        run: git diff --exit-code -- 'results/*.csv' docs/
+      - name: Committed results and report match a fresh run
+        run: git diff --exit-code -- 'results/*.csv' docs/index.html

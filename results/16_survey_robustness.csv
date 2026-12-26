@@ -1,0 +1,6 @@
+matched_on,strata,surveyed_before,surveyed_after,gap,gap_ci_low,gap_ci_high
+1: days late,7,2023,1649,-1.19,-1.37,-1.0
+2: days late and customer state,35,1161,621,-1.23,-1.43,-1.02
+3: days late and purchase month,38,1178,366,-1.18,-1.38,-0.97
+4: days late and weeks promised,25,1768,951,-1.2,-1.39,-1.01
+"5: days late, orders with one review only",7,2015,1645,-1.2,-1.38,-1.01

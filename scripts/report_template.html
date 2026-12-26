@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Olist project report: reviews requested before the parcel arrives</title>
+<meta name="description" content="SQL analysis of 99,000 marketplace orders: why late deliveries get bad reviews and what to fix first.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--parcel:#ffd23d;--navy:#0a2c56;--blue:#0b57a4;--amber:#e08a00;--ink:#13233a;--muted:#53627a;--line:#dbe2ec;--wash:#f1f5fa}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:400 17px/1.6 Archivo,"Segoe UI",Arial,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding-inline:24px}
+h1,h2,h3{color:var(--navy);text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,6vw,64px);line-height:1.04;font-weight:750;font-stretch:112%;letter-spacing:-.02em;max-width:15em}
+h2{font-size:clamp(25px,3.2vw,34px);line-height:1.15;font-weight:700;font-stretch:108%;letter-spacing:-.01em}
+h3{font-size:18px;line-height:1.35;font-weight:650}
+p{margin:0;max-width:66ch}p+p{margin-top:14px}
+a{color:var(--blue);text-underline-offset:3px}a:focus-visible,summary:focus-visible,.hit:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
+.band{background:var(--parcel);color:var(--navy);padding:56px 0 150px}
+.band p{font-size:20px;line-height:1.5;margin-top:24px;max-width:54ch}
+.band a{color:var(--navy)}.band .by{font-size:16px}
+figure.label{background:#fff;border:3px solid var(--navy);padding:24px;margin-top:-110px}
+
+section{margin-top:88px}
+section>h2+p{margin-top:16px}
+figure{margin:32px 0 0;min-width:0}figcaption{color:var(--muted);font-size:15px;line-height:1.45;max-width:66ch;margin-top:4px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:0 48px}
+
+.actions{list-style:none;margin:32px 0 0;padding:0}
+.actions li{display:grid;grid-template-columns:200px 1fr;gap:8px 32px;padding:22px 0;border-top:1px solid var(--line)}
+.actions b{color:var(--navy);font-size:34px;line-height:1.1;font-weight:700;font-stretch:88%}
+.actions p{margin-top:4px}
+
+.key{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:12px;font-size:15px}
+.key i{display:inline-block;width:12px;height:12px;margin-right:8px}
+svg{display:block;width:100%;margin-top:16px;overflow:visible}
+svg text{fill:var(--muted);font:400 13px Archivo,"Segoe UI",Arial,sans-serif}svg text.v{fill:var(--ink);font-weight:600}
+details{margin-top:10px;font-size:15px}summary{cursor:pointer;color:var(--blue);width:fit-content}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-stretch:88%;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left;padding-left:0}th{font-weight:600}
+.method{background:var(--wash);margin-top:96px;padding:64px 0}
+.method .pair{margin-top:28px;gap:32px 48px}.method h3+p{margin-top:6px}
+#tip{position:fixed;pointer-events:none;background:var(--navy);color:#fff;padding:8px 12px;font-size:14px;line-height:1.4;display:none;z-index:2;max-width:280px}
+#tip div:first-child{font-weight:600}
+footer{padding:32px 0 48px;color:var(--muted);font-size:15px}
+@media (max-width:600px){.wrap{padding-inline:18px}.band{padding-top:36px}.label{padding:16px}.actions li{grid-template-columns:1fr}section{margin-top:64px}}
+@page{size:A4;margin:14mm}
+@media print{
+  body{font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}.wrap{padding-inline:0}
+  .band{padding:28px 20px 130px}h1{font-size:34pt}.band p{font-size:13pt}.label{margin-inline:16px}
+  section{margin-top:32px}figure{margin-top:22px}.method{margin-top:28px;padding:20px}.method .pair{margin-top:16px;gap:16px}footer{padding:16px 0 0}
+  p,figure,.actions li,.method .pair>div{break-inside:avoid}h2,h2+p{break-after:avoid}details,.screen,#tip{display:none!important}
+}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Olist asks for a review before the late parcel arrives</h1>
+<p>{{before_pct}} of reviewed late orders were surveyed while the parcel was still on its way. They score {{gap}} stars lower than orders that were just as late but surveyed after arrival.</p>
+<p class="by">Project report by Shayan Ponnanna Malchira. SQL analysis of about 99,000 orders from Olist, a Brazilian online marketplace. <a href="https://github.com/shayanponnannamalchira/olist-sql-analytics">Read the code on GitHub</a><span class="screen"> or <a href="Olist_Project_Report.pdf">open the PDF</a></span>.</p>
+</div></header>
+<main>
+<div class="wrap">
+<figure class="label">
+<h3>From three days late, most surveys arrive before the parcel does</h3>
+<figcaption>Reviewed late orders by days past the promised date.</figcaption>
+<div class="key"><span><i style="background:var(--blue)"></i>Surveyed before the parcel arrived</span><span><i style="background:var(--amber)"></i>Surveyed after it arrived</span></div>
+<div data-chart="days"></div>
+</figure>
+
+<section>
+<h2>What I would change first</h2>
+<ol class="actions">
+<li><b>{{before}}</b><div><h3>Hold the survey until the parcel is delivered</h3><p>That many of {{late}} reviewed late orders were surveyed too early. Run it as an A/B test, because this data can show the gap but not prove what closing it would gain.</p></div></li>
+<li><b>{{bad_share}}</b><div><h3>Book carrier capacity before the peaks</h3><p>Three months hold this share of all late orders, with only {{bad_orders}} of deliveries. The delay was mostly in transit, not at the seller.</p></div></li>
+<li><b>{{miss_late}}</b><div><h3>Enforce the seller handover deadline</h3><p>This is the late rate when a seller misses the deadline to hand over the parcel, against {{met_late}} when they meet it. {{miss_orders}} of orders miss it.</p></div></li>
+<li><b>{{p90_late}}</b><div><h3>Leave the promised dates alone</h3><p>This is how many orders would be late if promises were {{p90_saved}} days shorter on average. Today it is {{olist_late}}.</p></div></li>
+</ol>
+</section>
+
+<section>
+<h2>An unhappy review often means the parcel is not there yet</h2>
+<p>Among orders 1 to 7 days late, customers who answered before the parcel came gave about {{sent_before_answered_before}} stars. Those who were surveyed early but answered after it came gave {{sent_before_answered_after}}, close to the {{sent_after_answered_after}} from customers surveyed after arrival.</p>
+<p>Customers choose when to answer, so the fairer test compares everyone surveyed early with everyone surveyed later. Holding the days late fixed, the gap is {{gap}} stars (95% interval {{gap_lo}} to {{gap_hi}}). It stays between {{check_lo}} and {{check_hi}} when state, month or promised time is held fixed too.</p>
+<div class="pair">
+<figure><h3>Score follows when the review was written</h3><figcaption>Average review, orders 1 to 7 days late.</figcaption><div data-chart="answer"></div></figure>
+<figure><h3>The gap survives every stricter comparison</h3><figcaption>Stars lost when surveyed before arrival, with 95% intervals.</figcaption><div data-chart="checks"></div></figure>
+</div>
+<p style="margin-top:32px">Bad sellers are not the explanation for low scores on late orders. Within the same seller, across {{sellers}} sellers, late orders score {{within}} stars below on-time ones. Across all sellers the gap is {{pooled}}.</p>
+</section>
+
+<section>
+<h2>Parcels got stuck with the carrier, in three bad months</h2>
+<p>In November 2017, February 2018 and March 2018 the slowest tenth of parcels spent at least {{bad_p90_lo}} to {{bad_p90_hi}} days in transit, against {{ok_p90}} in October 2017. Sellers still typically handed parcels over in two to three days. Overall, {{met_share}} of late orders had left the seller on time.</p>
+<figure><h3>Late orders by purchase month</h3><figcaption>Share of delivered orders that arrived after the promised date.</figcaption><div data-chart="months"></div></figure>
+<figure><h3>Late orders by customer state</h3><figcaption>Maranhão (MA): {{ma_late}} late and {{ma_days}} days typical delivery. São Paulo (SP): {{sp_late}} and {{sp_days}} days. States with at least 500 delivered orders.</figcaption><div data-chart="states"></div></figure>
+</section>
+
+<section>
+<h2>Shorter promises would mean more late orders</h2>
+<p>Most parcels arrive well before the promised date, so shorter promises look like an easy win. I tested a simple rule: promise what recent parcels on the same route needed, using only deliveries already completed at the time.</p>
+<p>The rule did not beat Olist. Cutting late orders to {{p95_late}} took {{p95_added}} more promised days on average, and every shorter version made more orders late. In the chart, Olist sits below the line: fewer late orders than the rule would give for the same promise.</p>
+<figure><h3>Each promise rule trades speed for reliability</h3><figcaption>P90 means the promise covers 90% of recent parcels on that route.</figcaption><div data-chart="promise"></div></figure>
+</section>
+
+<section>
+<h2>Growth came from new customers, then stopped</h2>
+<p>Only {{returned}} of customers ever ordered again on another day. A late first order does not clearly change that: compared within the same state and month, the difference is {{back_diff}} percentage points, with a 95% interval from {{back_lo}} to {{back_hi}} that includes zero.</p>
+<p>Sales depend on few sellers. The top 5% of {{n_sellers}} sellers make {{top5}} of item revenue.</p>
+<figure><h3>Monthly sales, million Brazilian reais</h3><figcaption>Items plus freight, without cancelled or unavailable orders.</figcaption><div data-chart="sales"></div></figure>
+</section>
+</div>
+
+<div class="method"><div class="wrap">
+<h2>How far to trust this</h2>
+<div class="pair">
+<div><h3>These are patterns, not proven effects</h3><p>The comparisons hold days late, seller, state or month fixed. Something not recorded in the data could still explain part of a gap.</p></div>
+<div><h3>Known data problems are handled</h3><p>{{dq_multi}} orders have several reviews, so the latest counts. {{dq_shared}} reviews cover more than one order. {{dq_carrier}} orders have an impossible carrier date and are left out of the transit figures.</p></div>
+<div><h3>Every query is tested</h3><p>All {{queries}} SQL queries run on small made-up datasets with answers worked out by hand. The numbers in this report are filled in from the query results.</p></div>
+<div><h3>The data is a sample</h3><p>Olist released part of its orders, with values in Brazilian reais not adjusted for inflation. Findings may not hold for the whole marketplace.</p></div>
+</div>
+</div></div>
+</main>
+<footer><div class="wrap">Data: Brazilian E-Commerce Public Dataset by Olist, CC BY-NC-SA 4.0.</div></footer>
+<div id="tip" aria-hidden="true"></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent), tip = document.getElementById("tip");
+const el = (tag, a = {}, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e; };
+const h = (tag, text) => { const e = document.createElement(tag); if (text != null) e.textContent = text; return e; };
+const short = s => String(s).replace(/^\d: /, ""), n = v => v.toLocaleString("en");
+const BLUE = "var(--blue)", AMBER = "var(--amber)", LINE = "var(--line)", AXIS = "#9aa8bb";
+
+function hover(node, title, lines) {
+  node.setAttribute("class", "hit"); node.setAttribute("fill", "transparent"); node.setAttribute("tabindex", 0); node.setAttribute("role", "img");
+  node.setAttribute("aria-label", title + ": " + lines.join(", "));
+  const show = (x, y) => { tip.replaceChildren(h("div", title), ...lines.map(l => h("div", l))); tip.style.display = "block";
+    tip.style.left = Math.max(8, Math.min(x + 12, innerWidth - tip.offsetWidth - 8)) + "px"; tip.style.top = Math.max(8, y - tip.offsetHeight - 10) + "px"; };
+  node.addEventListener("pointermove", e => show(e.clientX, e.clientY));
+  node.addEventListener("focus", () => { if (node.matches(":focus-visible")) { const r = node.getBoundingClientRect(); show(r.left + r.width / 2, r.top + 20); } });
+  for (const ev of ["pointerleave", "blur"]) node.addEventListener(ev, () => tip.style.display = "none");
+  return node;
+}
+const text = (x, y, s, anchor = "middle", cls = "") => el("text", { x, y, "text-anchor": anchor, class: cls }, s);
+const rect = (x, y, width, height, fill) => el("rect", { x, y, width: Math.max(0, width), height: Math.max(0, height), fill });
+const vline = (x, y1, y2, stroke) => el("line", { x1: x, x2: x, y1, y2, stroke });
+function yAxis(svg, W, L, T, B, max, ticks, fmt) {
+  const y = v => B - v / max * (B - T);
+  ticks.forEach(v => svg.append(el("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: v ? LINE : AXIS }), text(L - 8, y(v) + 4, fmt(v), "end")));
+  return y;
+}
+
+// Each chart draws into an svg W pixels wide and returns its height, so text keeps its size on a phone.
+const charts = {
+  days: { rows: D.survey_by_day, cols: { days_late: "Days late", surveyed_before: "Surveyed before", surveyed_after: "Surveyed after", avg_review: "Average review" },
+    draw(svg, W) {
+      const L = 44, B = 270, y = yAxis(svg, W, L, 12, B, 1450, [0, 400, 800, 1200], n), step = (W - L) / this.rows.length, bw = Math.min(34, step - 4);
+      this.rows.forEach((r, i) => { const mid = L + step * (i + .5), top = y(r.surveyed_before), name = r.days_late === 15 ? "15+" : r.days_late;
+        svg.append(rect(mid - bw / 2, top, bw, B - top, BLUE));
+        if (r.surveyed_after) svg.append(rect(mid - bw / 2, y(r.late_orders) - (r.surveyed_before ? 2 : 0), bw, Math.max(1, top - y(r.late_orders)), AMBER));
+        svg.append(text(mid, B + 20, name), hover(rect(mid - step / 2, 0, step, B), name + (name === 1 ? " day late" : " days late"), [n(r.surveyed_before) + " surveyed before arrival", n(r.surveyed_after) + " surveyed after", r.avg_review + " stars on average"])); });
+      svg.append(text(L + (W - L) / 2, B + 42, "Days late")); return B + 48; } },
+
+  answer: { rows: D.answer_timing, cols: { survey: "Survey", answer: "Answer", late_orders: "Orders", avg_review: "Average review" },
+    draw(svg, W) { const x = v => v / 5 * (W - 44);
+      this.rows.forEach((r, i) => { const y = i * 56, w = x(r.avg_review);
+        svg.append(text(0, y + 14, `${r.survey[0].toUpperCase() + r.survey.slice(1)}, ${r.answer}`, "start"), rect(0, y + 22, w, 18, BLUE), text(w + 8, y + 36, r.avg_review.toFixed(1), "start", "v"),
+          hover(rect(0, y, W, 50), short(r.survey) + ", " + r.answer, [r.avg_review + " stars", n(r.late_orders) + " orders"])); });
+      return this.rows.length * 56; } },
+
+  checks: { rows: D.survey_robustness, cols: { matched_on: "Held fixed", surveyed_before: "Surveyed before", surveyed_after: "Surveyed after", gap: "Gap", gap_ci_low: "Low", gap_ci_high: "High" },
+    draw(svg, W) { const x = v => 6 + (v + 1.6) / 1.6 * (W - 12), H = this.rows.length * 44;
+      [-1, -.5, 0].forEach(v => svg.append(vline(x(v), 0, H, v ? LINE : AXIS), text(x(v), H + 18, v === 0 ? "0" : v.toFixed(1), v === 0 ? "end" : "middle")));
+      this.rows.forEach((r, i) => { const y = i * 44, s = short(r.matched_on), name = s[0].toUpperCase() + s.slice(1);
+        svg.append(text(0, y + 13, name, "start"), el("line", { x1: x(r.gap_ci_low), x2: x(r.gap_ci_high), y1: y + 27, y2: y + 27, stroke: BLUE, "stroke-width": 2 }), el("circle", { cx: x(r.gap), cy: y + 27, r: 5, fill: BLUE }), text(x(r.gap_ci_high) + 8, y + 31, r.gap.toFixed(2), "start", "v"),
+          hover(rect(0, y, W, 44), name, [`${r.gap} stars (${r.gap_ci_low} to ${r.gap_ci_high})`, `${n(r.surveyed_before)} before, ${n(r.surveyed_after)} after`])); });
+      return H + 24; } },
+
+  months: { rows: D.late_by_month.filter(r => r.month >= "2017"), cols: { month: "Month", delivered_orders: "Orders", late_pct: "Late %", median_handling_days: "Handling, days", median_transit_days: "Transit, days", p90_transit_days: "Slowest tenth, days" },
+    draw(svg, W) { return line(svg, W, this.rows, "late_pct", 21, [0, 5, 10, 15, 20], v => v + "%", { "2017-11": "12%", "2018-02": "14%", "2018-03": "19%" },
+      r => [r.late_pct + "% of " + n(r.delivered_orders) + " late", `Slowest tenth: ${r.p90_transit_days}+ days in transit`]); } },
+
+  states: { rows: D.delivery_by_state, cols: { state: "State", delivered_orders: "Orders", late_pct: "Late %", median_days_to_deliver: "Median days", avg_review: "Average review" },
+    draw(svg, W) { this.rows.forEach((r, i) => { const y = i * 24, w = r.late_pct / 17.4 * (W - 90);
+      svg.append(text(26, y + 13, r.state, "end"), rect(36, y + 2, w, 14, BLUE), text(w + 44, y + 13, r.late_pct.toFixed(1) + "%", "start", "v"),
+        hover(rect(0, y - 3, W, 24), r.state, [r.late_pct + "% of " + n(r.delivered_orders) + " late", r.median_days_to_deliver + " days typical delivery"])); }); return this.rows.length * 24; } },
+
+  promise: { rows: D.promise_backtest, cols: { rule: "Rule", orders: "Orders", avg_promised_days: "Average promise, days", late_pct: "Late %" },
+    draw(svg, W) { const L = 44, B = 250, y = yAxis(svg, W, L, 12, B, 12, [0, 3, 6, 9, 12], v => v + "%"), x = v => L + (v - 19) / 11.5 * (W - L);
+      [20, 22, 24, 26, 28, 30].forEach(v => svg.append(text(x(v), B + 20, v))); svg.append(text(L + (W - L) / 2, B + 42, "Average promised days"));
+      const rule = this.rows.slice(1); svg.append(el("path", { d: rule.map((r, i) => (i ? "L" : "M") + x(r.avg_promised_days) + " " + y(r.late_pct)).join(""), fill: "none", stroke: BLUE, "stroke-width": 2 }));
+      this.rows.forEach((r, i) => { const cx = x(r.avg_promised_days), cy = y(r.late_pct), name = i ? r.rule.slice(-3) : "Olist today";
+        svg.append(el("circle", { cx, cy, r: i ? 5 : 7, fill: i ? BLUE : AMBER, stroke: "#fff", "stroke-width": 2 }), i ? text(cx + 9, cy - 8, name, "start", "v") : text(cx - 6, cy + 24, name, "middle", "v"),
+          hover(el("circle", { cx, cy, r: 16 }), name, [r.avg_promised_days + " days promised on average", r.late_pct + "% late"])); });
+      return B + 48; } },
+
+  sales: { rows: D.monthly_revenue.filter(r => r.month >= "2017"), cols: { month: "Month", orders: "Orders", gmv_brl: "Sales, BRL", avg_order_value: "Average order, BRL", gmv_growth_pct: "Growth %" },
+    draw(svg, W) { return line(svg, W, this.rows, "gmv_brl", 1.3e6, [0, 4e5, 8e5, 12e5], v => (v / 1e6).toFixed(1), { "2017-11": "Black Friday" }, r => [(r.gmv_brl / 1e6).toFixed(2) + " million reais", n(r.orders) + " orders"]); } },
+};
+
+function line(svg, W, rows, key, max, ticks, fmt, marks, lines) {
+  const L = 44, B = 230, y = yAxis(svg, W, L, 20, B, max, ticks, fmt), gap = (W - L - 48) / (rows.length - 1), x = i => L + 24 + i * gap;
+  svg.append(el("path", { d: rows.map((r, i) => (i ? "L" : "M") + x(i) + " " + y(r[key])).join(""), fill: "none", stroke: BLUE, "stroke-width": 2, "stroke-linejoin": "round" }));
+  rows.forEach((r, i) => { const cy = y(r[key]), beside = rows[i + 1] && marks[rows[i + 1].month];
+    if (i % (W < 500 ? 6 : 3) === 0) svg.append(text(x(i), B + 20, r.month));
+    if (marks[r.month] && !(beside && W < 500)) svg.append(el("circle", { cx: x(i), cy, r: 5, fill: BLUE, stroke: "#fff", "stroke-width": 2 }), beside ? text(x(i) - 9, cy + 4, marks[r.month], "end", "v") : text(x(i), cy - 10, marks[r.month], "middle", "v"));
+    const cur = el("g", { opacity: 0, "pointer-events": "none" }), hit = hover(rect(x(i) - gap / 2, 0, gap, B), r.month, lines(r));
+    cur.append(vline(x(i), 20, B, AXIS), el("circle", { cx: x(i), cy, r: 5, fill: BLUE }));
+    for (const e of ["pointerenter", "focus"]) hit.addEventListener(e, () => cur.setAttribute("opacity", 1)); for (const e of ["pointerleave", "blur"]) hit.addEventListener(e, () => cur.setAttribute("opacity", 0));
+    svg.append(cur, hit); });
+  return B + 28;
+}
+
+document.querySelectorAll("[data-chart]").forEach(box => {
+  const c = charts[box.dataset.chart], svg = el("svg"), d = h("details"), wrap = h("div"), t = h("table"), head = h("tr"); wrap.className = "scroll";
+  Object.values(c.cols).forEach(v => head.append(h("th", v))); t.append(head);
+  c.rows.forEach(r => { const tr = h("tr"); for (const k in c.cols) tr.append(h("td", k === "days_late" && r[k] === 15 ? "15+" : r[k] == null ? "–" : typeof r[k] === "number" ? n(r[k]) : short(r[k]))); t.append(tr); });
+  wrap.append(t); d.append(h("summary", "Show the numbers"), wrap); box.append(svg, d);
+  let last = 0;
+  const draw = () => { const W = Math.round(box.clientWidth); if (!W || W === last) return; last = W; svg.replaceChildren(); const H = c.draw(svg, W); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); };
+  draw(); new ResizeObserver(draw).observe(box);
+});
+</script>
+</body>
+</html>

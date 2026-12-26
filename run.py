@@ -20,6 +20,7 @@ THRESHOLDS = {
     "min_seller_orders": 5,        # late AND on-time orders a seller needs for the within-seller comparison
     "min_cohort_customers": 1000,  # cohorts in the retention table
     "min_matched_reviews": 20,     # reviews per group, per day of lateness, in the survey-timing comparison
+    "min_stratum_reviews": 3,      # the same, per finer stratum, in the robustness checks
     "min_route_history": 50,       # recent deliveries a route needs before the backtest sets a promise
 }
 

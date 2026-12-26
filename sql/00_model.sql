@@ -40,7 +40,7 @@ LEFT JOIN read_parquet('${DATA}/category_translation.parquet') t USING (product_
 
 -- Some orders have more than one review. Keep the most recent answer, so each order counts once.
 CREATE OR REPLACE VIEW order_review AS
-SELECT order_id, review_score, created_at AS survey_sent_at
+SELECT order_id, review_score, created_at AS survey_sent_at, answered_at
 FROM reviews
 QUALIFY row_number() OVER (PARTITION BY order_id ORDER BY answered_at DESC, review_id) = 1;
 
@@ -72,7 +72,8 @@ SELECT o.order_id,
        i.n_items, i.n_sellers, i.seller_id, i.item_value, i.freight_value,
        i.item_value + i.freight_value                         AS gmv,
        r.review_score,
-       r.survey_sent_at
+       r.survey_sent_at,
+       r.answered_at
 FROM orders o
 JOIN customers c USING (customer_id)
 LEFT JOIN items i USING (order_id)

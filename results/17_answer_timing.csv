@@ -1,0 +1,5 @@
+survey,answer,late_orders,avg_review
+sent before arrival,answered before arrival,1615,1.63
+sent before arrival,answered after arrival,408,3.59
+sent after arrival,answered before arrival,203,1.79
+sent after arrival,answered after arrival,1446,3.75

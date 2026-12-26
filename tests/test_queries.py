@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from run import connect, query_names, run_query, set_thresholds
 
 SMALL = {"min_month_orders": 1, "min_state_orders": 1, "min_seller_orders": 1, "min_cohort_customers": 1,
-         "min_matched_reviews": 1, "min_route_history": 1}
+         "min_matched_reviews": 1, "min_route_history": 1, "min_stratum_reviews": 2}
 
 
 def _orders():
@@ -94,6 +94,7 @@ def test_data_quality_counts(con):
     assert dq["orders with more than one review"] == 1       # o1
     assert dq["payments differ from items + freight by more than 1 BRL"] == 1   # o6
     assert dq["orders: duplicate order_id"] == 0
+    assert dq["review_id used on more than one order"] == 0
 
 
 def test_monthly_growth_is_null_across_a_gap(con):
@@ -218,8 +219,91 @@ def test_repeat_after_a_late_first_order():
             ("e", "e1", "2017-11-01", "2017-11-05", False)]    # window runs past the end of the data: left out
     df = pd.DataFrame(rows, columns=["customer_unique_id", "order_id", "purchased_at", "delivered_at", "is_late"])
     df = df.assign(purchased_at=pd.to_datetime(df["purchased_at"]), delivered_at=pd.to_datetime(df["delivered_at"]),
-                   order_status="delivered")
+                   order_status="delivered", customer_state="SP")
     df["purchase_month"] = df["purchased_at"].dt.to_period("M").dt.to_timestamp()
-    r = run_query(_bare(delivered=df, order_facts=df), "14_late_first_order_repeat").iloc[0]
+    r = run_query(_bare(delivered=df, order_facts=df), "14_late_first_order_repeat").set_index("comparison")
+    # everyone counted here lives in SP and first bought in January, so matching changes nothing
+    assert r.loc["1: all customers"].tolist() == r.loc["2: same state and purchase month"].tolist()
+    r = r.loc["1: all customers"]
     assert (r["late_first_orders"], r["ontime_first_orders"]) == (2, 2)
     assert (r["repeat_after_late_pct"], r["repeat_after_ontime_pct"], r["diff_pp"]) == (0.0, 50.0, -50.0)
+
+
+def test_repeat_gap_from_state_mix_disappears_when_matched():
+    # Within each state late and on-time customers return equally (SP: half, RJ: none). RJ is mostly late, so the raw
+    # comparison shows a gap that is only the mix of states.
+    rows = [("SP", True, r) for r in (1, 0)] + [("SP", False, r) for r in (1, 0) * 3]
+    rows += [("RJ", True, 0)] * 6 + [("RJ", False, 0)] * 2
+    orders = []
+    for i, (state, late, returns) in enumerate(rows):
+        orders.append((f"p{i}", f"o{i}", state, late, "2017-01-01", "2017-01-05"))
+        if returns:
+            orders.append((f"p{i}", f"o{i}b", state, False, "2017-02-01", "2017-02-05"))
+    orders.append(("last", "z", "MG", False, "2017-12-01", "2017-12-05"))    # only sets the end of the data
+    df = pd.DataFrame(orders, columns=["customer_unique_id", "order_id", "customer_state", "is_late", "purchased_at",
+                                       "delivered_at"])
+    df = df.assign(purchased_at=pd.to_datetime(df["purchased_at"]), delivered_at=pd.to_datetime(df["delivered_at"]),
+                   order_status="delivered")
+    df["purchase_month"] = df["purchased_at"].dt.to_period("M").dt.to_timestamp()
+    r = run_query(_bare(delivered=df, order_facts=df), "14_late_first_order_repeat").set_index("comparison")
+    assert r.loc["1: all customers", "diff_pp"] == -25.0       # 1 of 8 late against 3 of 8 on time
+    assert r.loc["2: same state and purchase month", "diff_pp"] == 0.0
+
+
+def test_survey_by_day_and_robustness():
+    # SP, 2 days late: before 1, 1; after 3, 3 (gap -2). RJ, 2 days late: before 4, 4; after 5, 5 (gap -1).
+    # MG, 20 days late: only before.
+    rows = [("SP", 2, s, True) for s in (1, 1)] + [("SP", 2, s, False) for s in (3, 3)]
+    rows += [("RJ", 2, s, True) for s in (4, 4)] + [("RJ", 2, s, False) for s in (5, 5)] + [("MG", 20, 1, True)]
+    df = pd.DataFrame(rows, columns=["customer_state", "days_late", "review_score", "surveyed_before_delivery"])
+    df = df.assign(order_id=[f"o{i}" for i in range(len(df))], is_late=True, promised_days=14,
+                   purchase_month=pd.Timestamp("2017-01-01"))
+    # o0 (score 1, before) has a second review, so the last check drops it and SP/RJ are pooled over seven orders
+    reviews = pd.DataFrame({"order_id": [*df["order_id"], "o0"]})
+    db = _bare(delivered=df, reviews=reviews)
+
+    d = run_query(db, "15_survey_by_day").set_index("days_late")
+    assert d.loc[2, ["surveyed_before", "surveyed_after"]].tolist() == [4, 4]
+    assert d.loc[15, "surveyed_before"] == 1                   # 20 days late falls in the 15+ row
+
+    r = run_query(db, "16_survey_robustness").set_index("matched_on")
+    assert r.loc["1: days late", "gap"] == -1.5                # 2.5 against 4
+    assert r.loc["2: days late and customer state", ["strata", "gap"]].tolist() == [2, -1.5]
+    assert r.loc["2: days late and customer state", "gap_ci_low"] == -1.5      # no spread inside a state
+    assert r.loc["5: days late, orders with one review only", "gap"] == -1.0   # 3 against 4
+
+
+def test_answer_timing():
+    rows = [(3, True, "2017-01-04", 1), (3, True, "2017-01-06", 4), (3, False, "2017-01-06", 5), (9, True, "2017-01-04", 1)]
+    df = pd.DataFrame(rows, columns=["days_late", "surveyed_before_delivery", "answered_at", "review_score"])
+    df = df.assign(answered_at=pd.to_datetime(df["answered_at"]), delivered_at=pd.Timestamp("2017-01-05"))
+    t = run_query(_bare(delivered=df), "17_answer_timing").set_index(["survey", "answer"])
+    assert t.loc[("sent before arrival", "answered before arrival"), ["late_orders", "avg_review"]].tolist() == [1, 1.0]
+    assert t.loc[("sent before arrival", "answered after arrival"), "avg_review"] == 4.0
+    assert t["late_orders"].sum() == 3                         # nine days late is outside the 1-7 day range
+
+
+def test_delivery_by_state(con):
+    s = run_query(con, "03_delivery_by_state").set_index("state")
+    # SP: o1 (5 days, score 5), o2 (13 days, late, 2), o6 (4 days, 5). RJ: o3 (4 days, 4), o4 (13 days, late, 1).
+    assert s.loc["SP", ["delivered_orders", "late_pct", "median_days_to_deliver", "avg_review"]].tolist() == [3, 33.3, 5, 4]
+    assert s.loc["RJ", ["delivered_orders", "late_pct", "median_days_to_deliver", "avg_review"]].tolist() == [2, 50, 8.5, 2.5]
+
+
+def test_category_performance(con):
+    c = run_query(con, "09_category_performance").set_index("category")
+    # health_beauty: o1 100, o2 50 and one item of o6 20. sports_leisure: o3 200, o4 100 and the other item of o6 30.
+    assert c["revenue_brl"].to_dict() == {"sports_leisure": 330, "health_beauty": 170}
+    assert c["delivered_orders"].tolist() == [3, 3]            # o6 counts once in each category
+    assert c.loc["sports_leisure", "avg_review"] == 3.33       # 4, 1, 5
+
+
+def test_cohort_retention():
+    # January cohort of four: a returns after 1 month, b after 3 and 6, c after 7 (outside the window), d never.
+    # The data ends in August, so February to August cohorts are included only if they have six months left.
+    orders = [("a", 1), ("a", 2), ("b", 1), ("b", 4), ("b", 7), ("c", 1), ("c", 8), ("d", 1), ("e", 3)]
+    df = pd.DataFrame(orders, columns=["customer_unique_id", "month"])
+    df = df.assign(purchase_month=pd.to_datetime("2017-" + df["month"].astype(str) + "-01"), order_status="delivered")
+    r = run_query(_bare(order_facts=df), "06_cohort_retention").set_index("cohort")
+    assert r.index.tolist() == ["2017-01"]
+    assert r.loc["2017-01"].tolist() == [4, 25.0, 25.0, 25.0, 50.0]
